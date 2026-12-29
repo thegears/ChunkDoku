@@ -56,6 +56,7 @@ export function createGameState() {
     runNewRecord: false,
     runMetaEarned: 0,
     runDiscoveredRegions: [],
+    canExpand: false, // 1 expansion token granted per solved board
     relics: [], // equipped relic IDs (max 3)
     shieldReady: false,
     gameOver: false,
@@ -252,16 +253,12 @@ export function createGameState() {
       tier,
       isBoss,
       solved: false,
-      hasExpandedFrom: false,
       solvedAt: 0,
     };
 
-    // Single-path commit: expanding into (cx, cy) seals all other exits from its adjacent parent chunk(s)
+    // Spend expansion token: opening any new chunk temporarily locks all other frontier '+' slots
     if (nextIndex > 1) {
-      for (const [dx, dy] of NEIGHBOR_DIRS) {
-        const parent = state.chunks.get(chunkKey(cx - dx, cy - dy));
-        if (parent) parent.hasExpandedFrom = true;
-      }
+      state.canExpand = false;
     }
 
     state.chunks.set(cKey, chunk);
@@ -331,10 +328,11 @@ export function createGameState() {
         const nKey = chunkKey(ncx, ncy);
         if (state.chunks.has(nKey)) continue;
 
-        const sealedByCommit = Boolean(chunk.hasExpandedFrom);
         const cornerSolved = isCornerBridgeSolved(chunk, dx, dy);
+        // Frontier Selection: while canExpand is true, EVERY empty neighbor of ANY solved chunk is clickable
         const unlocked =
-          !sealedByCommit && (chunk.solved || cornerSolved || state.devPreviewGhosts);
+          (state.canExpand && chunk.solved) || state.devPreviewGhosts;
+        const tempLocked = !state.canExpand && chunk.solved && !state.devPreviewGhosts;
         const tier = getSlotTier(ncx, ncy, state.chunks.size + 1);
         const prev = slots.get(nKey);
         if (!prev) {
@@ -344,38 +342,17 @@ export function createGameState() {
             key: nKey,
             unlocked,
             cornerSolved,
-            sealedByCommit,
+            tempLocked,
             tier,
           });
         } else if (unlocked && !prev.unlocked) {
           prev.unlocked = true;
-          prev.sealedByCommit = false;
+          prev.tempLocked = false;
           prev.cornerSolved = prev.cornerSolved || cornerSolved;
         }
       }
     }
-
-    // Dead-end failsafe: if every chunk with empty neighbors is sealed, re-open the most recent solved border
-    const allSlots = Array.from(slots.values());
-    const hasAnyUnlocked = allSlots.some((s) => s.unlocked);
-    const hasAnyUnsolvedChunk = Array.from(state.chunks.values()).some((c) => !c.solved);
-    if (!hasAnyUnlocked && !hasAnyUnsolvedChunk && allSlots.length > 0) {
-      const sorted = Array.from(state.chunks.values()).sort((a, b) => (b.index || 0) - (a.index || 0));
-      for (const chunk of sorted) {
-        const candidates = allSlots.filter(
-          (s) => Math.abs(s.cx - chunk.cx) === 1 && Math.abs(s.cy - chunk.cy) === 1
-        );
-        if (candidates.length > 0) {
-          for (const s of candidates) {
-            s.unlocked = true;
-            s.sealedByCommit = false;
-          }
-          break;
-        }
-      }
-    }
-
-    return allSlots;
+    return Array.from(slots.values());
   }
 
   function getUnlockedSlots() {
@@ -523,6 +500,7 @@ export function createGameState() {
         if (chunk.isBoss) {
           milestoneSolved = true;
         }
+        state.canExpand = true;
       }
     }
 
@@ -605,6 +583,7 @@ export function createGameState() {
     state.runNewRecord = false;
     state.runMetaEarned = 0;
     state.runDiscoveredRegions = [];
+    state.canExpand = false;
     state.relics = [];
     state.shieldReady = metaBonuses.startsWithShield;
     state.gameOver = false;
@@ -662,7 +641,6 @@ export function createGameState() {
           tier: c.tier || "standard",
           isBoss: Boolean(c.isBoss),
           solved: Boolean(c.solved),
-          hasExpandedFrom: Boolean(c.hasExpandedFrom),
           solvedAt: c.solvedAt || 0,
         });
       }
@@ -687,6 +665,10 @@ export function createGameState() {
       state.runDiscoveredRegions = Array.isArray(saved.runDiscoveredRegions)
         ? saved.runDiscoveredRegions
         : [];
+      state.canExpand =
+        typeof saved.canExpand === "boolean"
+          ? saved.canExpand
+          : Array.from(state.chunks.values()).every((c) => c.solved);
       state.relics = Array.isArray(saved.relics)
         ? saved.relics.filter((id) => RELIC_BY_ID[id]).slice(0, MAX_RELIC_SLOTS)
         : [];

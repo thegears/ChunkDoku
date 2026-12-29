@@ -58,7 +58,6 @@ export function saveGameState(state) {
     tier: c.tier || "standard",
     isBoss: Boolean(c.isBoss),
     solved: Boolean(c.solved),
-    hasExpandedFrom: Boolean(c.hasExpandedFrom),
     solvedAt: c.solvedAt || 0,
   }));
 
@@ -90,6 +89,7 @@ export function saveGameState(state) {
     runDiscoveredRegions: Array.isArray(state.runDiscoveredRegions)
       ? state.runDiscoveredRegions
       : [],
+    canExpand: Boolean(state.canExpand),
     relics: Array.isArray(state.relics) ? state.relics.slice(0, 3) : [],
     shieldReady: Boolean(state.shieldReady),
     gameOver: Boolean(state.gameOver),

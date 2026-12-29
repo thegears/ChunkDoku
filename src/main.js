@@ -312,9 +312,9 @@ inputController = attachInput(canvas, camera, game, {
   onExpandSlot: handleExpandSlot,
   onLockedSlotTap: (slot) =>
     showToast(
-      slot?.sealedByCommit
-        ? "Bu parçadan rota seçildi; başka yöne dönülemez."
-        : "Önce ortak 3×3 köşeyi çöz!"
+      slot?.tempLocked
+        ? "Önce aktif parçayı çöz! Yeni genişleme hakkı açılır."
+        : "Bu yön şu an kilitli."
     ),
   onUndo: handleUndo,
   onToggleNotes: handleToggleNotes,
