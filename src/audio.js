@@ -60,6 +60,11 @@ export function playSfx(kind, settings) {
     playTone(ctx, { freq: 392, dur: 0.14, type: "sine", gain: g * 0.75, delay: 0 });
     playTone(ctx, { freq: 523.25, dur: 0.18, type: "sine", gain: g * 0.8, delay: 0.07 });
     playTone(ctx, { freq: 659.25, dur: 0.24, type: "sine", gain: g * 0.85, delay: 0.14 });
+  } else if (kind === "discovery") {
+    playTone(ctx, { freq: 196, endFreq: 146.83, dur: 0.22, type: "triangle", gain: g * 0.9, delay: 0 });
+    playTone(ctx, { freq: 392, dur: 0.18, type: "sine", gain: g * 0.8, delay: 0.03 });
+    playTone(ctx, { freq: 587.33, dur: 0.24, type: "sine", gain: g * 0.88, delay: 0.11 });
+    playTone(ctx, { freq: 880, dur: 0.32, type: "triangle", gain: g * 0.6, delay: 0.19 });
   }
 }
 
@@ -70,6 +75,8 @@ export function triggerHaptic(kind, settings) {
   try {
     if (kind === "tap") {
       navigator.vibrate(10);
+    } else if (kind === "discovery") {
+      navigator.vibrate([32, 55, 58]);
     } else if (kind === "chunk" || kind === "combo") {
       navigator.vibrate([18, 30, 18]);
     } else if (kind === "wrong") {

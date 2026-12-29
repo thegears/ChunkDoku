@@ -413,6 +413,112 @@ body.is-transitioning {
   transform: translateX(-50%) translateY(0);
 }
 
+/* Region Discovery Celebration Banner (z-index: 26) */
+.discovery-banner {
+  --disc-color: #38bdf8;
+  position: fixed;
+  top: max(100px, calc(env(safe-area-inset-top) + 92px));
+  left: 50%;
+  transform: translateX(-50%) translateY(-16px) scale(0.95);
+  z-index: 26;
+  width: min(360px, calc(100% - 28px));
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.96), rgba(22, 29, 41, 0.94));
+  border: 1.5px solid var(--disc-color);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.52), 0 0 24px color-mix(in srgb, var(--disc-color) 35%, transparent);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.24s cubic-bezier(0.22, 1, 0.36, 1), transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.discovery-banner[hidden] {
+  display: none;
+}
+
+.discovery-banner.is-visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0) scale(1);
+}
+
+.discovery-icon-wrap {
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--disc-color) 20%, rgba(15, 23, 42, 0.9));
+  border: 1.5px solid var(--disc-color);
+  box-shadow: 0 0 16px color-mix(in srgb, var(--disc-color) 42%, transparent);
+}
+
+.discovery-icon {
+  font-size: 24px;
+  line-height: 1;
+}
+
+.discovery-body {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.discovery-kicker {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: var(--disc-color);
+}
+
+.discovery-name {
+  font-size: 16px;
+  font-weight: 800;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.discovery-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.discovery-rarity,
+.discovery-reward,
+.discovery-radar {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.discovery-rarity {
+  color: #0d1117;
+  background: var(--disc-color);
+}
+
+.discovery-reward {
+  color: #fde68a;
+  background: rgba(245, 158, 11, 0.22);
+  border: 1px solid rgba(251, 191, 36, 0.55);
+}
+
+.discovery-radar {
+  color: #7dd3fc;
+  background: rgba(56, 189, 248, 0.18);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+}
+
 /* Compact Smart Hint Teaching Card (z-index: 15) */
 .hint-card {
   position: fixed;

@@ -50,6 +50,11 @@ export function createRenderer(canvas, camera, game) {
     fx.spawnBurst(cx * STEP * CELL_SIZE + size / 2, cy * STEP * CELL_SIZE + size / 2, color, count, isReducedMotion());
   }
 
+  function triggerShockwaveAtChunk(cx, cy, color) {
+    const size = CHUNK_SIZE * CELL_SIZE;
+    fx.spawnShockwave(cx * STEP * CELL_SIZE + size / 2, cy * STEP * CELL_SIZE + size / 2, color, isReducedMotion());
+  }
+
   function resize() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const width = window.innerWidth;
@@ -351,13 +356,14 @@ export function createRenderer(canvas, camera, game) {
         const isSel = selected && selected.gx === gx && selected.gy === gy;
         const isErr = game.isCellError(gx, gy);
         const isOverlap = game.isCellInOverlap(gx, gy);
+        const isSameDigit = !isErr && !isSel && Boolean(selectedValue && cell.value === selectedValue);
 
         let bg = null;
         if (isErr) {
           bg = colors.errorBg;
         } else if (isSel) {
           bg = colors.selectedBg;
-        } else if (selectedValue && cell.value === selectedValue) {
+        } else if (isSameDigit) {
           bg = colors.sameDigitBg;
         } else if (isSelectedInChunk && selected) {
           const sameBox =
@@ -377,6 +383,20 @@ export function createRenderer(canvas, camera, game) {
           ctx.fillRect(px, py, CELL_SIZE, CELL_SIZE);
         }
 
+        if (isSameDigit && colors.sameDigitBorder) {
+          ctx.save();
+          ctx.strokeStyle = colors.sameDigitBorder;
+          ctx.lineWidth = 1.8;
+          ctx.strokeRect(px + 2, py + 2, CELL_SIZE - 4, CELL_SIZE - 4);
+          ctx.restore();
+        } else if (isSel && !isErr && colors.selectedBorder) {
+          ctx.save();
+          ctx.strokeStyle = colors.selectedBorder;
+          ctx.lineWidth = 2.2;
+          ctx.strokeRect(px + 2, py + 2, CELL_SIZE - 4, CELL_SIZE - 4);
+          ctx.restore();
+        }
+
         if (cell.value !== 0) {
           const isFlashing = flashActive && flash.gx === gx && flash.gy === gy;
           const shakeX =
@@ -389,21 +409,40 @@ export function createRenderer(canvas, camera, game) {
             ctx.fillRect(px, py, CELL_SIZE, CELL_SIZE);
           }
 
+          const wave = !reduceMotion && !isErr ? fx.getCellWaveState(gx, gy, now) : null;
+          if (wave && wave.glowAlpha > 0.01) {
+            ctx.save();
+            ctx.fillStyle = wave.glowColor;
+            ctx.globalAlpha = wave.glowAlpha * 0.42;
+            ctx.fillRect(px + 1, py + 1, CELL_SIZE - 2, CELL_SIZE - 2);
+            ctx.strokeStyle = wave.glowColor;
+            ctx.globalAlpha = wave.glowAlpha * 0.9;
+            ctx.lineWidth = 2;
+            ctx.strokeRect(px + 2, py + 2, CELL_SIZE - 4, CELL_SIZE - 4);
+            ctx.restore();
+          }
+
           ctx.fillStyle = isErr
             ? colors.errorText
-            : cell.fixed
-              ? colors.fixedText
-              : colors.userText;
+            : isSameDigit && colors.sameDigitText
+              ? colors.sameDigitText
+              : cell.fixed
+                ? colors.fixedText
+                : colors.userText;
           const popScale = !reduceMotion && !isErr ? fx.getCellPopScale(gx, gy, now) : 1;
-          ctx.font = cell.fixed
-            ? "700 24px -apple-system, BlinkMacSystemFont, sans-serif"
-            : "600 24px -apple-system, BlinkMacSystemFont, sans-serif";
+          const scale = popScale * (wave ? wave.scale : 1);
+          const offsetY = wave ? wave.offsetY : 0;
+          ctx.font = isSameDigit
+            ? "800 25px -apple-system, BlinkMacSystemFont, sans-serif"
+            : cell.fixed
+              ? "700 24px -apple-system, BlinkMacSystemFont, sans-serif"
+              : "600 24px -apple-system, BlinkMacSystemFont, sans-serif";
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
-          if (popScale !== 1) {
+          if (scale !== 1 || offsetY !== 0) {
             ctx.save();
-            ctx.translate(px + CELL_SIZE / 2 + shakeX, py + CELL_SIZE / 2 + 1);
-            ctx.scale(popScale, popScale);
+            ctx.translate(px + CELL_SIZE / 2 + shakeX, py + CELL_SIZE / 2 + 1 + offsetY);
+            ctx.scale(scale, scale);
             ctx.fillText(String(cell.value), 0, 0);
             ctx.restore();
           } else {
@@ -673,5 +712,6 @@ export function createRenderer(canvas, camera, game) {
     triggerBoxSweep,
     triggerBurstAtCell,
     triggerBurstAtChunk,
+    triggerShockwaveAtChunk,
   };
 }

@@ -21,6 +21,12 @@ const statRegions = document.getElementById("stat-regions");
 const statTimer = document.getElementById("stat-timer");
 const relicSlots = document.querySelectorAll(".relic-slot");
 const toastEl = document.getElementById("toast");
+const discoveryBanner = document.getElementById("discovery-banner");
+const discoveryIcon = document.getElementById("discovery-icon");
+const discoveryName = document.getElementById("discovery-name");
+const discoveryRarity = document.getElementById("discovery-rarity");
+const discoveryReward = document.getElementById("discovery-reward");
+const discoveryRadar = document.getElementById("discovery-radar");
 const btnCenter = document.getElementById("btn-center");
 const btnUndo = document.getElementById("btn-undo");
 const btnPause = document.getElementById("btn-pause");
@@ -41,6 +47,7 @@ const renderer = createRenderer(canvas, camera, game);
 
 let rafId = 0;
 let toastTimer = 0;
+let discoveryTimer = 0;
 let inputController = null;
 
 function applyTheme(themeName) {
@@ -67,6 +74,34 @@ function showToast(message) {
   toastTimer = setTimeout(() => {
     toastEl.classList.remove("is-visible");
   }, 2400);
+}
+
+function showDiscoveryBanner(region, radarRevealed = 0) {
+  if (!discoveryBanner || !region) return;
+  const l = lang();
+  const rarity = getRarityInfo(region.rarity || "common");
+  discoveryBanner.style.setProperty("--disc-color", region.accentColor || rarity.color);
+  if (discoveryIcon) discoveryIcon.textContent = region.icon || "◈";
+  if (discoveryName) discoveryName.textContent = region.name || "";
+  if (discoveryRarity) discoveryRarity.textContent = t(l, `rarity.${rarity.id}`);
+  if (discoveryReward) discoveryReward.textContent = t(l, "discovery.reward", { m: region.rewardMeta || 0 });
+  if (discoveryRadar) {
+    discoveryRadar.hidden = radarRevealed <= 0;
+    if (radarRevealed > 0) discoveryRadar.textContent = `📡 +${radarRevealed}`;
+  }
+  discoveryBanner.hidden = false;
+  requestAnimationFrame(() => {
+    discoveryBanner.classList.add("is-visible");
+  });
+  clearTimeout(discoveryTimer);
+  discoveryTimer = setTimeout(() => {
+    discoveryBanner.classList.remove("is-visible");
+    setTimeout(() => {
+      if (!discoveryBanner.classList.contains("is-visible")) {
+        discoveryBanner.hidden = true;
+      }
+    }, 300);
+  }, 3200);
 }
 
 function formatTime(sec) {
@@ -320,18 +355,16 @@ function handleExpandSlot(slot) {
     );
     camera.animateToChunk(slot.cx, slot.cy, { fit: false, onUpdate: requestRender });
     const radarMsg = result.radarRevealed > 0 ? ` · 📡 +${result.radarRevealed} kare` : "";
-    playSfx("chunk", game.state.settings);
-    triggerHaptic("chunk", game.state.settings);
     if (result.discoveredRegion) {
       const r = result.discoveredRegion;
-      showToast(
-        t(lang(), "toast.regionDiscovered", {
-          icon: r.icon,
-          name: r.name,
-          m: r.rewardMeta,
-        }) + radarMsg
-      );
+      renderer.triggerShockwaveAtChunk(slot.cx, slot.cy, r.accentColor);
+      renderer.triggerBurstAtChunk(slot.cx, slot.cy, r.accentColor, 20);
+      playSfx("discovery", game.state.settings);
+      triggerHaptic("discovery", game.state.settings);
+      showDiscoveryBanner(r, result.radarRevealed);
     } else {
+      playSfx("chunk", game.state.settings);
+      triggerHaptic("chunk", game.state.settings);
       showToast(
         (result.chunk.isBoss
           ? t(lang(), "toast.milestoneOpened", { n: result.chunk.index })
