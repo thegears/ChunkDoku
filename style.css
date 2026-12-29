@@ -456,8 +456,16 @@ body.is-transitioning {
 .relic-card-body {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
   min-width: 0;
+  flex: 1;
+}
+
+.relic-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
 
 .relic-card-title {
@@ -469,6 +477,50 @@ body.is-transitioning {
   font-size: 12px;
   line-height: 1.35;
   color: var(--text-muted);
+}
+
+.rarity-badge {
+  flex-shrink: 0;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  background: rgba(148, 163, 184, 0.2);
+  color: var(--rarity-color, #94a3b8);
+  border: 1px solid var(--rarity-color, #94a3b8);
+}
+
+/* Rarity tiers: Common, Rare, Epic, Legendary */
+.rarity-common {
+  --rarity-color: #94a3b8;
+  border-color: rgba(148, 163, 184, 0.55);
+}
+
+.rarity-rare {
+  --rarity-color: #38bdf8;
+  border-color: rgba(56, 189, 248, 0.72);
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.16);
+}
+
+.rarity-epic {
+  --rarity-color: #c084fc;
+  border-color: rgba(192, 132, 252, 0.78);
+  box-shadow: 0 0 16px rgba(192, 132, 252, 0.22);
+}
+
+.rarity-legendary {
+  --rarity-color: #fbbf24;
+  border-color: rgba(251, 191, 36, 0.88);
+  box-shadow: 0 0 18px rgba(251, 191, 36, 0.26);
+}
+
+.relic-slot.rarity-common,
+.relic-slot.rarity-rare,
+.relic-slot.rarity-epic,
+.relic-slot.rarity-legendary {
+  border-style: solid;
+  border-color: var(--rarity-color);
 }
 
 .end-card {

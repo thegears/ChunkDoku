@@ -1,5 +1,5 @@
 import { TRANSITION_FAILSAFE_MS } from "./constants.js";
-import { RELICS, getRelicById, pickRelicChoices } from "./relics.js";
+import { RELICS, getRarityInfo, getRelicById, pickRelicChoices } from "./relics.js";
 
 const TUTORIAL_STEPS = [
   {
@@ -64,6 +64,7 @@ export function createModalController({
   let activeSubModal = null; // "settings" | "tutorial" | "relics" | null
   let activeChoiceModal = false;
   let pendingChoiceAfterVictory = false;
+  let pendingChoiceTier = "boss";
   let activeEndModal = null; // "gameover" | "victory" | null
   let returnToPause = false;
   let tutorialStep = 0;
@@ -108,20 +109,24 @@ export function createModalController({
     relicsListEl.innerHTML = "";
     for (const relic of RELICS) {
       const owned = game.hasRelic(relic.id);
+      const rarity = getRarityInfo(relic.rarity);
       const card = document.createElement("div");
-      card.className = `relic-card ${owned ? "is-owned" : "is-locked"}`;
+      card.className = `relic-card rarity-${rarity.id} ${owned ? "is-owned" : "is-locked"}`;
       const stateTag =
         relic.id === "shield" && owned
           ? game.state.shieldReady
-            ? " (Hazır)"
-            : " (Kullanıldı)"
+            ? " · Hazır"
+            : " · Kullanıldı"
           : owned
-            ? " (Aktif)"
+            ? " · Aktif"
             : "";
       card.innerHTML = `
         <div class="relic-card-icon" aria-hidden="true">${relic.icon}</div>
         <div class="relic-card-body">
-          <span class="relic-card-title">${relic.name}${stateTag}</span>
+          <div class="relic-card-head">
+            <span class="relic-card-title">${relic.name}${stateTag}</span>
+            <span class="rarity-badge">${rarity.label}</span>
+          </div>
           <span class="relic-card-desc">${relic.desc}</span>
         </div>
       `;
@@ -129,22 +134,26 @@ export function createModalController({
     }
   }
 
-  function openRelicChoice() {
+  function openRelicChoice(sourceTier = "standard") {
     onResetInput?.();
     activePause = false;
     activeSubModal = null;
     activeEndModal = null;
     activeChoiceModal = true;
-    const choices = pickRelicChoices(game.state.relics, 3);
+    const choices = pickRelicChoices(game.state.relics, 3, sourceTier);
     relicChoiceListEl.innerHTML = "";
     for (const relic of choices) {
+      const rarity = getRarityInfo(relic.rarity);
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = "relic-card";
+      btn.className = `relic-card rarity-${rarity.id}`;
       btn.innerHTML = `
         <div class="relic-card-icon" aria-hidden="true">${relic.icon}</div>
         <div class="relic-card-body">
-          <span class="relic-card-title">${relic.name}</span>
+          <div class="relic-card-head">
+            <span class="relic-card-title">${relic.name}</span>
+            <span class="rarity-badge">${rarity.label}</span>
+          </div>
           <span class="relic-card-desc">${relic.desc}</span>
         </div>
       `;
@@ -183,13 +192,14 @@ export function createModalController({
     pulseTransition();
   }
 
-  function openVictory({ queueRelicChoice = false } = {}) {
+  function openVictory({ queueRelicChoice = false, sourceTier = "boss" } = {}) {
     onResetInput?.();
     activePause = false;
     activeSubModal = null;
     activeChoiceModal = false;
     activeEndModal = "victory";
     pendingChoiceAfterVictory = Boolean(queueRelicChoice);
+    pendingChoiceTier = sourceTier;
     fillSummary(vicChunks, vicScore, vicCombo);
     syncBodyVisibility();
     pulseTransition();
@@ -198,9 +208,10 @@ export function createModalController({
   function closeEndModal({ allowQueuedChoice = false } = {}) {
     activeEndModal = null;
     const showChoice = allowQueuedChoice && pendingChoiceAfterVictory;
+    const tier = pendingChoiceTier;
     pendingChoiceAfterVictory = false;
     if (showChoice) {
-      openRelicChoice();
+      openRelicChoice(tier);
       return;
     }
     syncBodyVisibility();

@@ -3,7 +3,7 @@ import { NEIGHBOR_DIRS, THEMES, ZONE_TIERS } from "./constants.js";
 import { mountDevSection } from "./devTools.js";
 import { attachInput } from "./input.js";
 import { createModalController } from "./modals.js";
-import { getRelicById } from "./relics.js";
+import { getRarityInfo, getRelicById } from "./relics.js";
 import { createRenderer } from "./renderer.js";
 import { createGameState } from "./state.js";
 
@@ -69,8 +69,11 @@ function updateHud() {
   relicSlots.forEach((slotEl, idx) => {
     const relicId = game.state.relics[idx];
     const relic = relicId ? getRelicById(relicId) : null;
+    const rarity = relic ? getRarityInfo(relic.rarity) : null;
     const iconEl = slotEl.querySelector(".relic-icon");
+    slotEl.classList.remove("rarity-common", "rarity-rare", "rarity-epic", "rarity-legendary");
     slotEl.classList.toggle("is-equipped", Boolean(relic));
+    if (rarity) slotEl.classList.add(`rarity-${rarity.id}`);
     slotEl.classList.toggle(
       "is-spent",
       Boolean(relic && relic.id === "shield" && !game.state.shieldReady)
@@ -78,7 +81,9 @@ function updateHud() {
     if (iconEl) iconEl.textContent = relic ? relic.icon : fallbackIcons[idx];
     slotEl.setAttribute(
       "aria-label",
-      relic ? `${relic.name}: ${relic.desc}` : `Boş yadigar slotu ${idx + 1}`
+      relic
+        ? `${relic.name} (${rarity.label}): ${relic.desc}`
+        : `Boş yadigar slotu ${idx + 1}`
     );
   });
 }
@@ -99,10 +104,13 @@ const modals = createModalController({
   onRestartRun: () => handleNewGame(),
   onRelicPicked: (relic, res) => {
     if (relic) {
+      const rarity = getRarityInfo(relic.rarity);
+      const active = game.getActiveChunk();
+      renderer.triggerBurstAtChunk(active.cx, active.cy, rarity.color, 16);
       showToast(
         res?.replaced
-          ? `${relic.icon} ${relic.name} eklendi (eski yadigar değişti).`
-          : `${relic.icon} ${relic.name} eklendi!`
+          ? `${relic.icon} ${relic.name} (${rarity.label}) eklendi (eski yadigar değişti).`
+          : `${relic.icon} ${relic.name} (${rarity.label}) eklendi!`
       );
     }
     refresh();
@@ -132,7 +140,17 @@ function handleNumberInput(num) {
   const result = game.setValue(sel.gx, sel.gy, num);
   if (!result.changed) return;
 
+  if (result.correctEntry) {
+    renderer.triggerCellPop(sel.gx, sel.gy, "#38bdf8");
+    for (const item of result.completedRows) renderer.triggerRowSweep(item.chunk, item.row);
+    for (const item of result.completedCols) renderer.triggerColSweep(item.chunk, item.col);
+    for (const item of result.completedBoxes) {
+      renderer.triggerBoxSweep(item.chunk, item.boxRow, item.boxCol);
+    }
+  }
+
   if (result.shieldBlocked) {
+    renderer.triggerBurstAtCell(sel.gx, sel.gy, "#38bdf8", 12);
     showToast("🛡 Kalkan yanlış hamleyi engelledi!");
   } else if (result.wrongEntry && !result.triggerGameOver) {
     showToast(`Yanlış! -1 Can (${game.state.hp}/${game.state.maxHp})`);
@@ -141,6 +159,7 @@ function handleNumberInput(num) {
   } else if (result.newlySolved.length > 0) {
     // Disperse fog over the 4 neighbor directions of every newly solved chunk
     for (const chunk of result.newlySolved) {
+      renderer.triggerBurstAtChunk(chunk.cx, chunk.cy, chunk.isBoss ? "#fbbf24" : "#34d399", 18);
       for (const [dx, dy] of NEIGHBOR_DIRS) {
         renderer.triggerFogClear(chunk.cx + dx, chunk.cy + dy);
       }
@@ -157,9 +176,9 @@ function handleNumberInput(num) {
   if (result.triggerGameOver) {
     modals.openGameOver();
   } else if (result.triggerVictory) {
-    modals.openVictory({ queueRelicChoice: true });
+    modals.openVictory({ queueRelicChoice: true, sourceTier: result.rewardSourceTier });
   } else if (result.offerRelic) {
-    modals.openRelicChoice();
+    modals.openRelicChoice(result.rewardSourceTier);
   }
 }
 
@@ -167,9 +186,10 @@ function handleExpandSlot(slot) {
   if (modals.isBlocked()) return;
   const result = game.addChunk(slot.cx, slot.cy);
   if (result.ok) {
-    renderer.triggerFogClear(slot.cx, slot.cy);
-    camera.animateToChunk(slot.cx, slot.cy, { fit: false, onUpdate: requestRender });
     const tierCfg = ZONE_TIERS[result.chunk.tier] || ZONE_TIERS.standard;
+    renderer.triggerFogClear(slot.cx, slot.cy);
+    renderer.triggerBurstAtChunk(slot.cx, slot.cy, result.chunk.isBoss ? "#fbbf24" : tierCfg.border, 16);
+    camera.animateToChunk(slot.cx, slot.cy, { fit: false, onUpdate: requestRender });
     const radarMsg = result.radarRevealed > 0 ? ` · 📡 +${result.radarRevealed} kare` : "";
     showToast(
       result.chunk.isBoss

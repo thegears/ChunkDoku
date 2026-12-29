@@ -336,6 +336,7 @@ export function createGameState() {
     }
 
     let wrongEntry = false;
+    let correctEntry = false;
     let shieldBlocked = false;
     let comboBonus = 0;
     let triggerGameOver = false;
@@ -345,6 +346,7 @@ export function createGameState() {
     // Update roguelike run metrics (HP, shield, energy, combo)
     if (nextValue !== 0 && nextValue !== prevVal) {
       if (nextValue === cell.solution) {
+        correctEntry = true;
         state.combo += 1;
         if (state.combo > state.maxCombo) state.maxCombo = state.combo;
         state.energy += 5 + Math.min(state.combo, 10);
@@ -369,14 +371,54 @@ export function createGameState() {
       }
     }
 
+    const completedRows = [];
+    const completedCols = [];
+    const completedBoxes = [];
+    if (correctEntry) {
+      for (const chunk of touchedOwners) {
+        const x0 = chunk.cx * STEP;
+        const y0 = chunk.cy * STEP;
+        const row = gy - y0;
+        const col = gx - x0;
+        let rowOk = true;
+        let colOk = true;
+        for (let i = 0; i < CHUNK_SIZE; i++) {
+          const rc = getCell(x0 + i, gy);
+          if (!rc || rc.value !== rc.solution) rowOk = false;
+          const cc = getCell(gx, y0 + i);
+          if (!cc || cc.value !== cc.solution) colOk = false;
+        }
+        if (rowOk) completedRows.push({ chunk, row });
+        if (colOk) completedCols.push({ chunk, col });
+
+        const br = Math.floor(row / BOX_SIZE);
+        const bc = Math.floor(col / BOX_SIZE);
+        let boxOk = true;
+        for (let r = 0; r < BOX_SIZE && boxOk; r++) {
+          for (let c = 0; c < BOX_SIZE; c++) {
+            const cellInBox = getCell(x0 + bc * BOX_SIZE + c, y0 + br * BOX_SIZE + r);
+            if (!cellInBox || cellInBox.value !== cellInBox.solution) {
+              boxOk = false;
+              break;
+            }
+          }
+        }
+        if (boxOk) completedBoxes.push({ chunk, boxRow: br, boxCol: bc });
+      }
+    }
+
     const newlySolved = [];
     let offerRelic = false;
+    let rewardSourceTier = "standard";
+    const tierRank = { standard: 1, risky: 2, elite: 3, boss: 4 };
     for (const chunk of getChunksContainingCell(gx, gy)) {
       if (!chunk.solved && isChunkCorrect(chunk)) {
         chunk.solved = true;
         chunk.solvedAt = performance.now();
         newlySolved.push(chunk);
         const tierCfg = ZONE_TIERS[chunk.tier] || ZONE_TIERS.standard;
+        const src = chunk.isBoss ? "boss" : chunk.tier || "standard";
+        if (tierRank[src] > tierRank[rewardSourceTier]) rewardSourceTier = src;
         const bonus = chunk.isBoss ? Math.max(150, tierCfg.reward) : tierCfg.reward;
         state.energy += bonus;
         reward += bonus;
@@ -409,11 +451,16 @@ export function createGameState() {
     saveGameState(state);
     return {
       changed: true,
+      correctEntry,
       wrongEntry,
       shieldBlocked,
       comboBonus,
+      completedRows,
+      completedCols,
+      completedBoxes,
       newlySolved,
       offerRelic,
+      rewardSourceTier,
       reward,
       triggerGameOver,
       triggerVictory,

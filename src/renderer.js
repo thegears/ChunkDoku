@@ -1,5 +1,6 @@
 import { BOX_SIZE, CELL_SIZE, CHUNK_SIZE, NEIGHBOR_DIRS, STEP, THEMES, ZONE_TIERS } from "./constants.js";
 import { createFogRenderer } from "./fog.js";
+import { createFxManager } from "./fx.js";
 import { getCellCandidates } from "./relics.js";
 
 function intersects(a, b) {
@@ -9,6 +10,7 @@ function intersects(a, b) {
 export function createRenderer(canvas, camera, game) {
   const ctx = canvas.getContext("2d");
   const fog = createFogRenderer();
+  const fx = createFxManager();
 
   function isReducedMotion() {
     return (
@@ -20,6 +22,31 @@ export function createRenderer(canvas, camera, game) {
 
   function triggerFogClear(cx, cy) {
     fog.triggerDissipation(cx, cy, isReducedMotion());
+  }
+
+  function triggerCellPop(gx, gy, color) {
+    fx.spawnPop(gx, gy, color, isReducedMotion());
+  }
+
+  function triggerRowSweep(chunk, row) {
+    fx.spawnRowSweep(chunk, row, isReducedMotion());
+  }
+
+  function triggerColSweep(chunk, col) {
+    fx.spawnColSweep(chunk, col, isReducedMotion());
+  }
+
+  function triggerBoxSweep(chunk, boxRow, boxCol) {
+    fx.spawnBoxSweep(chunk, boxRow, boxCol, isReducedMotion());
+  }
+
+  function triggerBurstAtCell(gx, gy, color, count = 10) {
+    fx.spawnBurst((gx + 0.5) * CELL_SIZE, (gy + 0.5) * CELL_SIZE, color, count, isReducedMotion());
+  }
+
+  function triggerBurstAtChunk(cx, cy, color, count = 14) {
+    const size = CHUNK_SIZE * CELL_SIZE;
+    fx.spawnBurst(cx * STEP * CELL_SIZE + size / 2, cy * STEP * CELL_SIZE + size / 2, color, count, isReducedMotion());
   }
 
   function resize() {
@@ -347,16 +374,25 @@ export function createRenderer(canvas, camera, game) {
             : cell.fixed
               ? colors.fixedText
               : colors.userText;
+          const popScale = !reduceMotion && !isErr ? fx.getCellPopScale(gx, gy, now) : 1;
           ctx.font = cell.fixed
             ? "700 24px -apple-system, BlinkMacSystemFont, sans-serif"
             : "600 24px -apple-system, BlinkMacSystemFont, sans-serif";
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
-          ctx.fillText(
-            String(cell.value),
-            px + CELL_SIZE / 2 + shakeX,
-            py + CELL_SIZE / 2 + 1
-          );
+          if (popScale !== 1) {
+            ctx.save();
+            ctx.translate(px + CELL_SIZE / 2 + shakeX, py + CELL_SIZE / 2 + 1);
+            ctx.scale(popScale, popScale);
+            ctx.fillText(String(cell.value), 0, 0);
+            ctx.restore();
+          } else {
+            ctx.fillText(
+              String(cell.value),
+              px + CELL_SIZE / 2 + shakeX,
+              py + CELL_SIZE / 2 + 1
+            );
+          }
         } else if (isSel && game.hasRelic("xray")) {
           const autoCandidates = getCellCandidates(game, gx, gy);
           drawNotes(new Set(autoCandidates), px, py, colors, true);
@@ -489,6 +525,9 @@ export function createRenderer(canvas, camera, game) {
       }
     }
 
+    // Lightweight glow sweeps, cell pop rings, and spark bursts
+    fx.drawWorldFx(ctx, now);
+
     // Active cloud dissipation bursts scattering outward over newly revealed areas
     fog.drawActiveDissipations(ctx, bounds, themeName, now, reduceMotion);
 
@@ -496,8 +535,18 @@ export function createRenderer(canvas, camera, game) {
 
     const flash = game.state.lastErrorFlash;
     const flashActive = Boolean(flash && now - flash.at < 360);
-    return flashActive || fog.hasActiveAnimations(now);
+    return flashActive || fog.hasActiveAnimations(now) || fx.hasActiveFx(now);
   }
 
-  return { resize, render, triggerFogClear };
+  return {
+    resize,
+    render,
+    triggerFogClear,
+    triggerCellPop,
+    triggerRowSweep,
+    triggerColSweep,
+    triggerBoxSweep,
+    triggerBurstAtCell,
+    triggerBurstAtChunk,
+  };
 }
