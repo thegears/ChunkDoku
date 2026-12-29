@@ -1,4 +1,4 @@
-import { drawScreenAtmosphere, drawTierFrameDecorations } from "./atlas.js";
+import { drawRegionLabels, drawScreenAtmosphere, drawTierFrameDecorations } from "./atlas.js";
 import { BOX_SIZE, CELL_SIZE, CHUNK_SIZE, NEIGHBOR_DIRS, STEP, THEMES, ZONE_TIERS } from "./constants.js";
 import { createFogRenderer } from "./fog.js";
 import { createFxManager } from "./fx.js";
@@ -574,6 +574,18 @@ export function createRenderer(canvas, camera, game) {
 
     // Active cloud dissipation bursts scattering outward over newly revealed areas
     if (bgEffects) fog.drawActiveDissipations(ctx, bounds, themeName, now, reduceMotion);
+
+    // Biome name / icon / lock distance badges over visible unexplored region centers
+    if (bgEffects) {
+      drawRegionLabels(
+        ctx,
+        bounds,
+        game.state.chunks,
+        game.state.flags.discoveredRegions,
+        zoom,
+        themeName
+      );
+    }
 
     ctx.restore();
 

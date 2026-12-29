@@ -1,4 +1,4 @@
-import { getRegionAtWorld } from "./regions.js";
+import { getRegionAtWorld, getVisibleRegionCenters } from "./regions.js";
 
 const ATLAS_TILE = 380;
 
@@ -339,6 +339,193 @@ function drawPortal(ctx, x, y, s, stroke) {
   ctx.restore();
 }
 
+function drawTrident(ctx, x, y, s, stroke, fill) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.strokeStyle = stroke;
+  ctx.fillStyle = fill;
+  ctx.lineWidth = 1.9;
+  ctx.lineCap = "round";
+
+  // Ocean vortex rings behind trident
+  ctx.save();
+  ctx.globalAlpha *= 0.6;
+  ctx.setLineDash([8, 6]);
+  ctx.beginPath();
+  ctx.arc(0, s * 0.08, s * 0.85, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(0, s * 0.08, s * 0.56, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+
+  // Central shaft & 3 prongs
+  ctx.beginPath();
+  ctx.moveTo(0, s * 0.85);
+  ctx.lineTo(0, -s * 0.82);
+  ctx.moveTo(-s * 0.42, -s * 0.58);
+  ctx.quadraticCurveTo(-s * 0.36, -s * 0.05, 0, -s * 0.02);
+  ctx.quadraticCurveTo(s * 0.36, -s * 0.05, s * 0.42, -s * 0.58);
+  ctx.stroke();
+
+  // Prong spear tips
+  for (const [px, py] of [[0, -s * 0.88], [-s * 0.42, -s * 0.62], [s * 0.42, -s * 0.62]]) {
+    ctx.beginPath();
+    ctx.moveTo(px, py - s * 0.1);
+    ctx.lineTo(px + s * 0.09, py + s * 0.1);
+    ctx.lineTo(px - s * 0.09, py + s * 0.1);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawMoon(ctx, x, y, s, stroke, fill) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = fill;
+  ctx.strokeStyle = stroke;
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.arc(0, 0, s * 0.72, 0.4, Math.PI * 2 - 0.4);
+  ctx.quadraticCurveTo(-s * 0.15, 0, Math.cos(0.4) * s * 0.72, Math.sin(0.4) * s * 0.72);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawGate(ctx, x, y, s, stroke, fill) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = fill;
+  ctx.strokeStyle = stroke;
+  ctx.lineWidth = 1.8;
+  // Ancient torii / portal gate
+  ctx.beginPath();
+  ctx.moveTo(-s * 0.78, -s * 0.48);
+  ctx.quadraticCurveTo(0, -s * 0.72, s * 0.78, -s * 0.48);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(-s * 0.56, -s * 0.24);
+  ctx.lineTo(s * 0.56, -s * 0.24);
+  ctx.moveTo(-s * 0.42, -s * 0.48);
+  ctx.lineTo(-s * 0.42, s * 0.68);
+  ctx.moveTo(s * 0.42, -s * 0.48);
+  ctx.lineTo(s * 0.42, s * 0.68);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawWing(ctx, x, y, s, stroke, fill) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = fill;
+  ctx.strokeStyle = stroke;
+  ctx.lineWidth = 1.5;
+  for (const dir of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(0, s * 0.1);
+    ctx.quadraticCurveTo(dir * s * 0.55, -s * 0.75, dir * s * 0.92, -s * 0.35);
+    ctx.lineTo(dir * s * 0.62, s * 0.02);
+    ctx.lineTo(dir * s * 0.42, s * 0.24);
+    ctx.lineTo(dir * s * 0.16, s * 0.42);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawSpiral(ctx, x, y, s, stroke) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.strokeStyle = stroke;
+  ctx.lineWidth = 1.7;
+  ctx.beginPath();
+  for (let a = 0; a < Math.PI * 5.2; a += 0.18) {
+    const r = (a / (Math.PI * 5.2)) * s * 0.85;
+    const px = Math.cos(a) * r;
+    const py = Math.sin(a) * r;
+    if (a === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawSun(ctx, x, y, s, stroke, fill) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = fill;
+  ctx.strokeStyle = stroke;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(0, 0, s * 0.38, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  for (let i = 0; i < 12; i++) {
+    const a = (i * Math.PI * 2) / 12;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(a) * s * 0.5, Math.sin(a) * s * 0.5);
+    ctx.lineTo(Math.cos(a) * s * 0.82, Math.sin(a) * s * 0.82);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawCloudBank(ctx, x, y, s, stroke, fill) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = fill;
+  ctx.strokeStyle = stroke;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(-s * 0.36, s * 0.08, s * 0.28, 0, Math.PI * 2);
+  ctx.arc(0, -s * 0.12, s * 0.38, 0, Math.PI * 2);
+  ctx.arc(s * 0.38, s * 0.08, s * 0.26, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawCenterpieceByType(ctx, kind, x, y, s, stroke, fill, accent) {
+  if (kind === "lightning") {
+    // Ancient temple columns flanking Zeus's lightning bolt
+    ctx.save();
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = 1.5;
+    for (const ox of [-s * 0.65, -s * 0.42, s * 0.42, s * 0.65]) {
+      ctx.beginPath();
+      ctx.moveTo(x + ox, y + s * 0.65);
+      ctx.lineTo(x + ox, y - s * 0.25);
+      ctx.stroke();
+    }
+    ctx.restore();
+    drawLightning(ctx, x, y - s * 0.08, s * 0.9, stroke, fill);
+  } else if (kind === "flame") {
+    // Volcanic ridge + glowing flame
+    drawMountains(ctx, x, y + s * 0.22, s * 0.85, stroke, fill);
+    drawFlame(ctx, x, y - s * 0.15, s * 0.78, stroke, fill);
+  } else if (kind === "trident") drawTrident(ctx, x, y, s, stroke, fill);
+  else if (kind === "moon") drawMoon(ctx, x, y, s, stroke, fill);
+  else if (kind === "gate") drawGate(ctx, x, y, s, stroke, fill);
+  else if (kind === "wing") drawWing(ctx, x, y, s, stroke, fill);
+  else if (kind === "spiral") drawSpiral(ctx, x, y, s, stroke);
+  else if (kind === "sun") drawSun(ctx, x, y, s, stroke, fill);
+  else if (kind === "cloud") drawCloudBank(ctx, x, y, s, stroke, fill);
+  else if (kind === "wave") drawWave(ctx, x, y, s * 0.95, stroke);
+  else if (kind === "tree" || kind === "forest") drawForest(ctx, x, y, s * 0.95, stroke, fill);
+  else if (kind === "pyramid") drawPyramid(ctx, x, y, s * 0.95, stroke, fill);
+  else if (kind === "crystal") drawCrystal(ctx, x, y, s * 0.9, stroke, fill);
+  else if (kind === "portal") drawPortal(ctx, x, y, s * 0.9, stroke);
+  else if (kind === "mountain" || kind === "dune" || kind === "crater") drawMountains(ctx, x, y, s, stroke, fill);
+  else if (kind === "tower") drawRuinsTower(ctx, x, y, s, stroke, fill);
+  else if (kind === "compass") drawCompassRose(ctx, x, y, s * 0.85, stroke, accent);
+  else if (kind === "dragon") drawDragonSerpent(ctx, x, y, s * 0.95, stroke, fill);
+  else drawFloatingIsland(ctx, x, y, s * 0.85, stroke, fill);
+}
+
 /**
  * Draws deterministic biome-matched fantasy cartography silhouettes onto the fog mask
  * BEFORE destination-out cutouts so open chunks cleanly reveal through them.
@@ -351,38 +538,91 @@ export function drawAtlasLandmarks(fctx, bounds, themeName) {
 
   for (let tx = minTX; tx <= maxTX; tx++) {
     for (let ty = minTY; ty <= maxTY; ty++) {
-      // Sparse deterministic distribution
       const presence = hash2d(tx, ty, 1);
       drawDashedRoute(fctx, tx, ty, getInkColor(themeName, 0.16));
-      if (presence < 0.25) continue;
+      if (presence < 0.36) continue;
 
       const x = (tx + 0.18 + hash2d(tx, ty, 2) * 0.64) * ATLAS_TILE;
       const y = (ty + 0.18 + hash2d(tx, ty, 3) * 0.64) * ATLAS_TILE;
-      const s = 48 + hash2d(tx, ty, 4) * 44;
-      const alpha = 0.2 + hash2d(tx, ty, 5) * 0.14;
+      const s = 42 + hash2d(tx, ty, 4) * 34;
+      const alpha = 0.18 + hash2d(tx, ty, 5) * 0.12;
       const region = getRegionAtWorld(x, y);
       const stroke = themeName === "light" ? getInkColor(themeName, alpha) : region.accentColor;
-      const fill = getInkColor(themeName, alpha * 0.35);
+      const fill = getInkColor(themeName, alpha * 0.3);
       const accent = getAccentInk(themeName, alpha * 0.9);
 
       fctx.save();
       fctx.globalAlpha = themeName === "light" ? 1 : alpha;
-      const kind = region.silhouetteType;
-      if (kind === "lightning") drawLightning(fctx, x, y, s * 0.9, stroke, fill);
-      else if (kind === "flame") drawFlame(fctx, x, y, s * 0.85, stroke, fill);
-      else if (kind === "wave") drawWave(fctx, x, y, s * 0.95, stroke);
-      else if (kind === "forest") drawForest(fctx, x, y, s * 0.9, stroke, fill);
-      else if (kind === "pyramid") drawPyramid(fctx, x, y, s * 0.88, stroke, fill);
-      else if (kind === "crystal") drawCrystal(fctx, x, y, s * 0.85, stroke, fill);
-      else if (kind === "portal") drawPortal(fctx, x, y, s * 0.88, stroke);
-      else if (kind === "mountain") drawMountains(fctx, x, y, s, stroke, fill);
-      else if (kind === "tower") drawRuinsTower(fctx, x, y, s, stroke, fill);
-      else if (kind === "compass") drawCompassRose(fctx, x, y, s * 0.85, stroke, accent);
-      else if (kind === "dragon") drawDragonSerpent(fctx, x, y, s * 0.95, stroke, fill);
-      else drawFloatingIsland(fctx, x, y, s * 0.85, stroke, fill);
+      drawCenterpieceByType(fctx, region.silhouetteType, x, y, s, stroke, fill, accent);
       fctx.restore();
     }
   }
+
+  // Draw bold iconic centerpiece illustrations at each Voronoi biome center
+  const centers = getVisibleRegionCenters(bounds, 320);
+  for (const site of centers) {
+    const { wx, wy, region } = site;
+    const stroke = themeName === "light" ? getInkColor(themeName, 0.32) : region.accentColor;
+    const fill = themeName === "light" ? getInkColor(themeName, 0.12) : "rgba(15, 23, 42, 0.38)";
+    fctx.save();
+    fctx.globalAlpha = themeName === "light" ? 0.85 : 0.42;
+    drawCenterpieceByType(fctx, region.silhouetteType, wx, wy - 10, 86, stroke, fill, stroke);
+    fctx.restore();
+  }
+}
+
+/**
+ * Draws crisp biome name / icon / lock distance pills above the fog layer
+ * (skipped whenever an active chunk overlaps the center so boards stay unobstructed).
+ */
+export function drawRegionLabels(ctx, bounds, chunks, discoveredSet, zoom, themeName) {
+  if (zoom < 0.24 || themeName === "light") return;
+  const centers = getVisibleRegionCenters(bounds, 220);
+  const discovered = discoveredSet instanceof Set ? discoveredSet : new Set(discoveredSet || []);
+
+  ctx.save();
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+
+  for (const site of centers) {
+    // Skip label if close to an already-opened chunk to avoid overlapping boards
+    let covered = false;
+    for (const c of chunks.values()) {
+      if (Math.hypot(site.cx - c.cx, site.cy - c.cy) < 1.9) {
+        covered = true;
+        break;
+      }
+    }
+    if (covered) continue;
+
+    const isFound = discovered.has(site.region.id);
+    const label = isFound
+      ? `${site.region.icon} ${site.region.name}`
+      : site.dist <= 6
+        ? `${site.region.icon} ${site.region.name}`
+        : `🔒 Uzaklık: ${site.dist}`;
+
+    const scale = Math.max(0.85, Math.min(1.65, 1 / Math.max(0.45, zoom)));
+    const fontSize = Math.round(13 * scale);
+    ctx.font = `800 ${fontSize}px -apple-system, BlinkMacSystemFont, sans-serif`;
+    const metrics = ctx.measureText(label);
+    const pw = metrics.width + 20 * scale;
+    const ph = 26 * scale;
+    const px = site.wx - pw / 2;
+    const py = site.wy + 68 - ph / 2;
+
+    ctx.fillStyle = "rgba(10, 15, 26, 0.72)";
+    ctx.strokeStyle = isFound ? site.region.accentColor : "rgba(148, 163, 184, 0.42)";
+    ctx.lineWidth = Math.max(1, 1.4 * scale);
+    ctx.beginPath();
+    ctx.roundRect(px, py, pw, ph, 999);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = isFound ? site.region.accentColor : "#cbd5e1";
+    ctx.fillText(label, site.wx, py + ph / 2 + 0.5);
+  }
+  ctx.restore();
 }
 
 /**

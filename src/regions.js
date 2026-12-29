@@ -194,3 +194,43 @@ export function getRegionAtWorld(wx, wy) {
   const stepPx = STEP * CELL_SIZE;
   return getRegionAtChunk(wx / stepPx, wy / stepPx);
 }
+
+/**
+ * Returns frustum-culled region centerpiece sites inside world `bounds`.
+ */
+export function getVisibleRegionCenters(bounds, padPx = 280) {
+  const stepPx = STEP * CELL_SIZE;
+  const minMX = Math.floor((bounds.minX - padPx) / (stepPx * MACRO_CELL_CHUNKS)) - 1;
+  const maxMX = Math.floor((bounds.maxX + padPx) / (stepPx * MACRO_CELL_CHUNKS)) + 1;
+  const minMY = Math.floor((bounds.minY - padPx) / (stepPx * MACRO_CELL_CHUNKS)) - 1;
+  const maxMY = Math.floor((bounds.maxY + padPx) / (stepPx * MACRO_CELL_CHUNKS)) + 1;
+
+  const centers = [];
+  for (let mx = minMX; mx <= maxMX; mx++) {
+    for (let my = minMY; my <= maxMY; my++) {
+      if (mx === 0 && my === 0) continue; // Keep starting (0,0) clean for the initial board
+      const seed = getMacroSeed(mx, my);
+      const wx = seed.x * stepPx;
+      const wy = seed.y * stepPx;
+      if (
+        wx < bounds.minX - padPx ||
+        wx > bounds.maxX + padPx ||
+        wy < bounds.minY - padPx ||
+        wy > bounds.maxY + padPx
+      ) {
+        continue;
+      }
+      centers.push({
+        mx,
+        my,
+        cx: seed.x,
+        cy: seed.y,
+        wx,
+        wy,
+        dist: Math.round(Math.hypot(seed.x, seed.y)),
+        region: seed.region,
+      });
+    }
+  }
+  return centers;
+}
