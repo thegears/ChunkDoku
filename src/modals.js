@@ -23,6 +23,9 @@ export function createModalController({
   onRelicPicked,
   onMetaPurchased,
   onRecenter,
+  onStartNormal,
+  onStartDaily,
+  onStartFree,
   onToast,
 }) {
   const mainMenuModal = document.getElementById("main-menu-modal");
@@ -38,6 +41,8 @@ export function createModalController({
   const btnHomeNew = document.getElementById("btn-home-new");
   const homeAtlasSubEl = document.getElementById("home-atlas-sub");
   const homeMetaSubEl = document.getElementById("home-meta-sub");
+  const btnModeDaily = document.getElementById("btn-mode-daily");
+  const homeDailySubEl = document.getElementById("home-daily-sub");
   const metaBalanceEl = document.getElementById("meta-modal-balance");
   const metaListEl = document.getElementById("meta-list");
   const atlasModal = document.getElementById("atlas-modal");
@@ -184,6 +189,19 @@ export function createModalController({
     const totalLvl = Object.values(flags.metaUpgrades || {}).reduce((s, v) => s + v, 0);
     const maxTotalLvl = META_UPGRADES.reduce((s, u) => s + u.maxLevel, 0);
     homeMetaSubEl.textContent = `${t(l, "meta.level", { l: totalLvl, m: maxTotalLvl })} · ${t(l, "home.bonuses")}`;
+
+    const daily = game.getDailyStatus();
+    if (btnModeDaily) btnModeDaily.classList.toggle("is-completed", daily.completedToday);
+    if (homeDailySubEl) {
+      if (daily.completedToday) {
+        const s = Math.max(0, Math.floor(daily.elapsedSeconds || 0));
+        const mm = String(Math.floor(s / 60)).padStart(2, "0");
+        const ss = String(s % 60).padStart(2, "0");
+        homeDailySubEl.textContent = t(l, "home.dailyDone", { time: `${mm}:${ss}` });
+      } else {
+        homeDailySubEl.textContent = t(l, "home.dailyStreak", { n: daily.streak });
+      }
+    }
   }
 
   function renderStatsModal() {
@@ -515,10 +533,11 @@ export function createModalController({
 
   function syncStats() {
     const { solvedChunks } = game.getStats();
-    const active = game.getActiveChunk();
-    const reg = getRegionAtChunk(active.cx, active.cy);
+    const reg = game.getActiveRegionInfo();
     if (pauseRegionEl) pauseRegionEl.textContent = `${reg.icon} ${reg.name}`;
-    if (pStatHp) pStatHp.textContent = `${game.state.hp}/${game.state.maxHp}`;
+    if (pStatHp) {
+      pStatHp.textContent = game.state.mode === "free" ? "∞" : `${game.state.hp}/${game.state.maxHp}`;
+    }
     if (pStatSolved) pStatSolved.textContent = String(solvedChunks);
     if (pStatRegions) {
       pStatRegions.textContent = `${(game.state.flags.discoveredRegions || []).length}/${REGIONS.length}`;
@@ -739,12 +758,9 @@ export function createModalController({
 
   // Button wiring
   btnHomePlay.addEventListener("click", () => {
-    if (!game.hasActiveRun()) {
-      closeHome();
-      onRestartRun?.();
-    } else {
-      closeHome();
-    }
+    closeHome();
+    if (onStartNormal) onStartNormal();
+    else if (!game.hasActiveRun()) onRestartRun?.();
   });
   btnHomeNew.addEventListener("click", () => {
     closeHome();
@@ -780,12 +796,14 @@ export function createModalController({
     game.updateSettings({ theme: next });
     onThemeChange(next);
   });
-  document.getElementById("btn-mode-daily").addEventListener("click", () =>
-    onToast?.(t(lang(), "toast.dailySoon"))
-  );
-  document.getElementById("btn-mode-free").addEventListener("click", () =>
-    onToast?.(t(lang(), "toast.freeSoon"))
-  );
+  btnModeDaily?.addEventListener("click", () => {
+    closeHome();
+    onStartDaily?.();
+  });
+  document.getElementById("btn-mode-free")?.addEventListener("click", () => {
+    closeHome();
+    onStartFree?.();
+  });
   document.getElementById("btn-gameover-home").addEventListener("click", () => {
     closeEndModal();
     openHome();

@@ -30,6 +30,7 @@
   - `src/i18n.js` — Anlık `TR | EN` dil değiştirici ve statik DOM çeviri sözlüğü.
   - `src/audio.js` — Web Audio API tabanlı sıfır-bağımlılıklı SFX sentezleyici ve `navigator.vibrate` haptik geri bildirim modülü.
   - `src/pwa.js` — Service Worker kaydı (`sw.js`), `beforeinstallprompt` kurulum yönetimi, standalone algılama ve iOS Safari yönlendirmesi.
+  - `src/modes.js` — Deterministik tarih seed'li **Günlük Bulmaca (Daily Chunk)** üreticisi ve günlük biyom seçicisi.
 - **Tek gerçek kaynak (Single Source of Truth):** Global hücre anahtarı `"gx,gy"` (`gx = cx*6 + col`, `gy = cy*6 + row`). Ortak 3x3 köşeler iki chunk tarafından da aynı hücreden okunur/yazılır.
 - **Modülerlik yaklaşımı:** Sabit satır sınırı yok. Her dosya tek ve net bir sorumluluğa sahip olmalı; bağlam/hafıza verimliliği için bir dosya birden fazla ilgisiz sorumluluk üstlendiğinde mantıklı alt modüllere böl (örn. `src/storage.js`).
 - **Küçük adımlar:** Özellik eklerken sadece ilgili dosyayı düzenle, çalışan diğer modülleri baştan yazma.
@@ -75,4 +76,5 @@
 - **2026-12-29 (`c3c83d1`):** **Bölge Atlası** ve **Yadigar Kodeksi** modalları taktiksel **Codex** tasarımına geçirildi (`index.html`, `style.css`, `src/modals.js`, `src/i18n.js`).
 - **2026-12-29 (`18a4c15`):** Tam özellikli **PWA** desteği eklendi (`icons/*`, `manifest.webmanifest`, `sw.js`, `src/pwa.js`).
 - **2026-12-29 (`537d2e2`):** **İpucu (Hint)** ve **Sabit Can (HP)** ekonomisi güncellendi (`1` ücretsiz + dinamik artan ücret, `extra_life` → `sage_lens`, `sw.js` `v2`).
-- **2026-12-29:** **Duraklatma (Pause)** modalı taktiksel koyu slate/cyan Codex tasarımına geçirildi (`index.html`, `style.css`, `src/modals.js`, `src/i18n.js`, `src/main.js`, `sw.js` `v3`): köşe vidaları, çapraz ayraç, `44×44px` kapatma butonu, aktif bölge adı, 4'lü canlı mini istatistik şeridi (Can, Board, Keşif `X/50`, Enerji), büyük **Devam Et**, **Aktif Kareye Dön**, 2'li `Ayarlar | Nasıl Oynanır`, **Ana Menüye Dön** ve 2 adımlı onaylı **Yeni Sefer (Sıfırla)**.
+- **2026-12-29 (`0dcec94`):** **Duraklatma (Pause)** modalı taktiksel koyu slate/cyan Codex tasarımına geçirildi (`index.html`, `style.css`, `src/modals.js`, `src/i18n.js`, `src/main.js`, `sw.js` `v3`).
+- **2026-12-29:** **Günlük Bulmaca (Daily Chunk)** ve **Serbest Keşif (Zen)** modları aktif edildi (`src/modes.js`, `src/state.js`, `src/storage.js`, `src/renderer.js`, `src/modals.js`, `src/main.js`, `src/i18n.js`, `index.html`, `style.css`, `sw.js` `v4`): *"Yakında"* etiketleri kaldırıldı. Günlük mod `YYYY-MM-DD` seed'li tek `9×9` biyom tahtası üretip günde 1 kez `+50 Öz` + `streak + 1` verir (`dailyState`). Serbest Keşif modunda can/Game Over yoktur, ana run'a Öz/Atlas/rekor yazmaz ve ayrı `chunkdoku_free_v1` anahtarında saklanır.

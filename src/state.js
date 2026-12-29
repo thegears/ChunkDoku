@@ -10,14 +10,18 @@ import {
 } from "./constants.js";
 import { createEmptyGrid, generateChunkPuzzle } from "./generator.js";
 import { META_UPGRADE_BY_ID, getMetaBonuses, getUpgradeCost } from "./meta.js";
+import { generateDailyPuzzle, getDailyRegion, getTodayKey, getYesterdayKey } from "./modes.js";
 import { getRegionAtChunk } from "./regions.js";
 import { MAX_RELIC_SLOTS, RELIC_BY_ID } from "./relics.js";
 import {
+  clearFreeExploreState,
   clearGameState,
   loadFlags,
+  loadFreeExploreState,
   loadGameState,
   loadSettings,
   saveFlags,
+  saveFreeExploreState,
   saveGameState,
   saveSettings,
 } from "./storage.js";
@@ -39,6 +43,8 @@ export function getSlotTier(cx, cy, nextIndexHint = 0) {
 
 export function createGameState() {
   const state = {
+    mode: "normal", // "normal" | "daily" | "free"
+    dailyRegion: null,
     chunks: new Map(),
     cells: new Map(),
     selected: null, // { gx, gy } | null
@@ -83,6 +89,20 @@ export function createGameState() {
       }
     }
     return result;
+  }
+
+  function persistActiveMode() {
+    if (state.mode === "normal") {
+      saveGameState(state);
+    } else if (state.mode === "free") {
+      saveFreeExploreState(state);
+    }
+  }
+
+  function getActiveRegionInfo() {
+    if (state.mode === "daily" && state.dailyRegion) return state.dailyRegion;
+    const active = getActiveChunk();
+    return getRegionAtChunk(active.cx, active.cy);
   }
 
   function isCellInOverlap(gx, gy) {
@@ -317,34 +337,37 @@ export function createGameState() {
     const region = getRegionAtChunk(cx, cy);
     let discoveredRegion = null;
     let flagsDirty = false;
-    if (!state.flags.discoveredRegions.includes(region.id)) {
-      state.flags.discoveredRegions.push(region.id);
-      if (!state.runDiscoveredRegions.includes(region.id)) {
-        state.runDiscoveredRegions.push(region.id);
+    if (state.mode === "normal") {
+      if (!state.flags.discoveredRegions.includes(region.id)) {
+        state.flags.discoveredRegions.push(region.id);
+        if (!state.runDiscoveredRegions.includes(region.id)) {
+          state.runDiscoveredRegions.push(region.id);
+        }
+        if (region.rewardMeta > 0) {
+          state.flags.metaCurrency += region.rewardMeta;
+          state.runMetaEarned += region.rewardMeta;
+        }
+        discoveredRegion = region;
+        flagsDirty = true;
       }
-      if (region.rewardMeta > 0) {
-        state.flags.metaCurrency += region.rewardMeta;
-        state.runMetaEarned += region.rewardMeta;
+
+      const chunkDist = Math.round(Math.hypot(cx, cy));
+      if (chunkDist > state.maxDist) state.maxDist = chunkDist;
+      if (state.maxDist > state.flags.bestMaxDist) {
+        state.flags.bestMaxDist = state.maxDist;
+        state.runNewRecord = true;
+        flagsDirty = true;
       }
-      discoveredRegion = region;
-      flagsDirty = true;
+
+      if (state.chunks.size > state.flags.bestChunks) {
+        state.flags.bestChunks = state.chunks.size;
+        if (state.chunks.size > 1) state.runNewRecord = true;
+        flagsDirty = true;
+      }
+      if (flagsDirty) saveFlags(state.flags);
     }
 
-    const chunkDist = Math.round(Math.hypot(cx, cy));
-    if (chunkDist > state.maxDist) state.maxDist = chunkDist;
-    if (state.maxDist > state.flags.bestMaxDist) {
-      state.flags.bestMaxDist = state.maxDist;
-      state.runNewRecord = true;
-      flagsDirty = true;
-    }
-
-    if (state.chunks.size > state.flags.bestChunks) {
-      state.flags.bestChunks = state.chunks.size;
-      if (state.chunks.size > 1) state.runNewRecord = true;
-      flagsDirty = true;
-    }
-    if (flagsDirty) saveFlags(state.flags);
-    saveGameState(state);
+    persistActiveMode();
     return { ok: true, chunk, radarRevealed, region, discoveredRegion };
   }
 
@@ -363,6 +386,7 @@ export function createGameState() {
   }
 
   function getNeighborPreviewSlots() {
+    if (state.mode === "daily") return [];
     const slots = new Map();
     for (const chunk of state.chunks.values()) {
       for (const [dx, dy] of NEIGHBOR_DIRS) {
@@ -465,17 +489,19 @@ export function createGameState() {
         wrongEntry = true;
         state.combo = 0;
         state.lastErrorFlash = { gx, gy, at: performance.now() };
-        if (
-          (hasRelic("shield") || getMetaBonuses(state.flags.metaUpgrades).startsWithShield) &&
-          state.shieldReady
-        ) {
-          state.shieldReady = false;
-          shieldBlocked = true;
-        } else {
-          if (state.hp > 0) state.hp = Math.max(0, state.hp - 1);
-          if (state.hp === 0) {
-            state.gameOver = true;
-            triggerGameOver = true;
+        if (state.mode !== "free") {
+          if (
+            (hasRelic("shield") || getMetaBonuses(state.flags.metaUpgrades).startsWithShield) &&
+            state.shieldReady
+          ) {
+            state.shieldReady = false;
+            shieldBlocked = true;
+          } else {
+            if (state.hp > 0) state.hp = Math.max(0, state.hp - 1);
+            if (state.hp === 0) {
+              state.gameOver = true;
+              triggerGameOver = true;
+            }
           }
         }
       }
@@ -549,27 +575,60 @@ export function createGameState() {
     }
 
     let flagsDirty = false;
-    if (metaEarned > 0) {
-      state.flags.metaCurrency += metaEarned;
-      state.runMetaEarned += metaEarned;
-      flagsDirty = true;
-    }
-    if (state.energy > state.flags.bestScore) {
-      state.flags.bestScore = state.energy;
-      flagsDirty = true;
-    }
-    if (newlySolved.length > 0) {
-      let runSolved = 0;
-      for (const c of state.chunks.values()) if (c.solved) runSolved++;
-      state.flags.totalSolvedChunks += newlySolved.length;
-      if (runSolved > state.flags.bestSolvedChunks) {
-        state.flags.bestSolvedChunks = runSolved;
+    let dailySolvedReward = 0;
+    let dailyStreak = state.flags.dailyState?.streak || 0;
+
+    if (state.mode === "daily" && newlySolved.length > 0) {
+      const today = getTodayKey();
+      const yesterday = getYesterdayKey();
+      const ds = state.flags.dailyState || {};
+      const alreadyClaimed = ds.rewardClaimedDate === today;
+      const nextStreak = alreadyClaimed
+        ? ds.streak || 1
+        : ds.lastCompletedDate === yesterday
+          ? (ds.streak || 0) + 1
+          : 1;
+      if (!alreadyClaimed) {
+        dailySolvedReward = 50;
+        state.flags.metaCurrency += dailySolvedReward;
       }
+      dailyStreak = nextStreak;
+      state.flags.dailyState = {
+        dateKey: today,
+        completed: true,
+        elapsedSeconds: state.elapsedSeconds || 0,
+        streak: nextStreak,
+        lastCompletedDate: today,
+        rewardClaimedDate: today,
+      };
       flagsDirty = true;
+      offerRelic = false;
+      state.canExpand = false;
+    } else if (state.mode === "normal") {
+      if (metaEarned > 0) {
+        state.flags.metaCurrency += metaEarned;
+        state.runMetaEarned += metaEarned;
+        flagsDirty = true;
+      }
+      if (state.energy > state.flags.bestScore) {
+        state.flags.bestScore = state.energy;
+        flagsDirty = true;
+      }
+      if (newlySolved.length > 0) {
+        let runSolved = 0;
+        for (const c of state.chunks.values()) if (c.solved) runSolved++;
+        state.flags.totalSolvedChunks += newlySolved.length;
+        if (runSolved > state.flags.bestSolvedChunks) {
+          state.flags.bestSolvedChunks = runSolved;
+        }
+        flagsDirty = true;
+      }
+    } else if (state.mode === "free") {
+      offerRelic = false;
     }
     if (flagsDirty) saveFlags(state.flags);
 
-    saveGameState(state);
+    persistActiveMode();
     return {
       changed: true,
       correctEntry,
@@ -584,6 +643,8 @@ export function createGameState() {
       rewardSourceTier,
       reward,
       metaEarned,
+      dailySolvedReward,
+      dailyStreak,
       milestoneSolved,
       triggerGameOver,
     };
@@ -607,10 +668,195 @@ export function createGameState() {
     return true;
   }
 
+  function applySavedData(saved) {
+    state.chunks.clear();
+    state.cells.clear();
+    for (const c of saved.chunks) {
+      state.chunks.set(chunkKey(c.cx, c.cy), {
+        cx: c.cx,
+        cy: c.cy,
+        index: c.index || state.chunks.size + 1,
+        tier: c.tier || "standard",
+        isBoss: Boolean(c.isBoss),
+        solved: Boolean(c.solved),
+        solvedAt: c.solvedAt || 0,
+      });
+    }
+    for (const [k, value, solution, fixed, notes] of saved.cells) {
+      state.cells.set(k, {
+        value,
+        solution,
+        fixed: Boolean(fixed),
+        notes: new Set(Array.isArray(notes) ? notes : []),
+      });
+    }
+    state.selected = saved.selected || null;
+    state.hp = Number.isFinite(saved.hp) ? saved.hp : DEFAULT_MAX_HP;
+    state.maxHp = Number.isFinite(saved.maxHp) ? saved.maxHp : DEFAULT_MAX_HP;
+    state.energy = Number.isFinite(saved.energy) ? saved.energy : 0;
+    state.combo = Number.isFinite(saved.combo) ? saved.combo : 0;
+    state.maxCombo = Number.isFinite(saved.maxCombo) ? saved.maxCombo : 0;
+    state.maxDist = Number.isFinite(saved.maxDist) ? saved.maxDist : 0;
+    state.elapsedSeconds = Number.isFinite(saved.elapsedSeconds) ? saved.elapsedSeconds : 0;
+    state.runNewRecord = Boolean(saved.runNewRecord);
+    state.runMetaEarned = Number.isFinite(saved.runMetaEarned) ? saved.runMetaEarned : 0;
+    state.runDiscoveredRegions = Array.isArray(saved.runDiscoveredRegions)
+      ? saved.runDiscoveredRegions
+      : [];
+    state.canExpand =
+      typeof saved.canExpand === "boolean"
+        ? saved.canExpand
+        : Array.from(state.chunks.values()).every((c) => c.solved);
+    state.freeHintsRemaining = Number.isFinite(saved.freeHintsRemaining)
+      ? Math.max(0, Math.floor(saved.freeHintsRemaining))
+      : 1;
+    state.hintsUsed = Number.isFinite(saved.hintsUsed)
+      ? Math.max(0, Math.floor(saved.hintsUsed))
+      : 0;
+    state.relics = Array.isArray(saved.relics)
+      ? saved.relics
+          .map((id) => (id === "extra_life" ? "sage_lens" : id))
+          .filter((id) => RELIC_BY_ID[id])
+          .slice(0, MAX_RELIC_SLOTS)
+      : [];
+    state.shieldReady = Boolean(saved.shieldReady);
+    state.gameOver = Boolean(saved.gameOver);
+    state.lastActiveChunk = { cx: 0, cy: 0 };
+    state.undoStack = [];
+    state.lastErrorFlash = null;
+  }
+
+  function startDailyMode() {
+    persistActiveMode();
+    const today = getTodayKey();
+    const daily = generateDailyPuzzle(today);
+    state.mode = "daily";
+    state.dailyRegion = daily.region;
+    state.chunks.clear();
+    state.cells.clear();
+    state.selected = null;
+    state.hoveredSlot = null;
+    state.lastActiveChunk = { cx: 0, cy: 0 };
+    state.undoStack = [];
+    state.maxHp = DEFAULT_MAX_HP;
+    state.hp = DEFAULT_MAX_HP;
+    state.energy = 0;
+    state.combo = 0;
+    state.maxCombo = 0;
+    state.maxDist = 0;
+    state.elapsedSeconds = 0;
+    state.runNewRecord = false;
+    state.runMetaEarned = 0;
+    state.runDiscoveredRegions = [];
+    state.canExpand = false;
+    state.freeHintsRemaining = 1;
+    state.hintsUsed = 0;
+    state.relics = [];
+    state.shieldReady = false;
+    state.gameOver = false;
+    state.lastErrorFlash = null;
+
+    for (let r = 0; r < CHUNK_SIZE; r++) {
+      for (let c = 0; c < CHUNK_SIZE; c++) {
+        state.cells.set(cellKey(c, r), {
+          value: daily.puzzle[r][c],
+          solution: daily.solution[r][c],
+          fixed: daily.puzzle[r][c] !== 0,
+          notes: new Set(),
+        });
+      }
+    }
+    state.chunks.set(chunkKey(0, 0), {
+      cx: 0,
+      cy: 0,
+      index: 1,
+      tier: "standard",
+      isBoss: false,
+      solved: false,
+      solvedAt: 0,
+    });
+    return { ok: true, region: daily.region, dateKey: today };
+  }
+
+  function startFreeExploreMode() {
+    persistActiveMode();
+    state.mode = "free";
+    state.dailyRegion = null;
+    const saved = loadFreeExploreState();
+    if (saved && saved.chunks.length > 0) {
+      applySavedData(saved);
+      state.gameOver = false;
+      return { ok: true, resumed: true };
+    }
+    state.chunks.clear();
+    state.cells.clear();
+    state.selected = null;
+    state.hoveredSlot = null;
+    state.lastActiveChunk = { cx: 0, cy: 0 };
+    state.undoStack = [];
+    state.maxHp = 0;
+    state.hp = 0;
+    state.energy = 0;
+    state.combo = 0;
+    state.maxCombo = 0;
+    state.maxDist = 0;
+    state.elapsedSeconds = 0;
+    state.runNewRecord = false;
+    state.runMetaEarned = 0;
+    state.runDiscoveredRegions = [];
+    state.canExpand = false;
+    state.freeHintsRemaining = 1;
+    state.hintsUsed = 0;
+    state.relics = [];
+    state.shieldReady = false;
+    state.gameOver = false;
+    state.lastErrorFlash = null;
+    addChunk(0, 0);
+    return { ok: true, resumed: false };
+  }
+
+  function switchToNormalMode() {
+    persistActiveMode();
+    state.mode = "normal";
+    state.dailyRegion = null;
+    const saved = loadGameState();
+    if (saved && saved.chunks.length > 0) {
+      applySavedData(saved);
+    } else {
+      resetNewGame();
+    }
+  }
+
+  function getDailyStatus() {
+    const today = getTodayKey();
+    const yesterday = getYesterdayKey();
+    const ds = state.flags.dailyState || {};
+    const completedToday = ds.dateKey === today && ds.completed;
+    const activeStreak =
+      ds.lastCompletedDate === today || ds.lastCompletedDate === yesterday ? ds.streak || 0 : 0;
+    return {
+      dateKey: today,
+      completedToday,
+      elapsedSeconds: completedToday ? ds.elapsedSeconds || 0 : 0,
+      streak: activeStreak,
+      region: getDailyRegion(today),
+    };
+  }
+
   function resetNewGame() {
-    // Only clears run progress; settings & persistent meta/flags stay intact
+    if (state.mode === "free") {
+      clearFreeExploreState();
+      startFreeExploreMode();
+      return;
+    }
+    if (state.mode === "daily") {
+      startDailyMode();
+      return;
+    }
     const metaBonuses = getMetaBonuses(state.flags.metaUpgrades);
     clearGameState();
+    state.mode = "normal";
+    state.dailyRegion = null;
     state.chunks.clear();
     state.cells.clear();
     state.selected = null;
@@ -810,6 +1056,11 @@ export function createGameState() {
     setValue,
     undo,
     resetNewGame,
+    startDailyMode,
+    startFreeExploreMode,
+    switchToNormalMode,
+    getDailyStatus,
+    getActiveRegionInfo,
     buyMetaUpgrade,
     grantMetaCurrency,
     hasActiveRun,
@@ -819,6 +1070,6 @@ export function createGameState() {
     getActiveChunk,
     getCompletedDigitsInActiveChunk,
     getStats,
-    persist: () => saveGameState(state),
+    persist: persistActiveMode,
   };
 }

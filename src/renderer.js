@@ -312,6 +312,7 @@ export function createRenderer(canvas, camera, game) {
     const wx0 = x0 * CELL_SIZE;
     const wy0 = y0 * CELL_SIZE;
     const isBoss = Boolean(chunk.isBoss);
+    const dailyReg = game.state.mode === "daily" ? game.state.dailyRegion : null;
     const tier = chunk.tier || "standard";
     const tierCfg = ZONE_TIERS[tier] || ZONE_TIERS.standard;
     const flash = game.state.lastErrorFlash;
@@ -325,11 +326,13 @@ export function createRenderer(canvas, camera, game) {
     ctx.save();
     ctx.shadowColor = chunk.solved
       ? colors.solvedGlow
-      : isBoss
-        ? colors.bossGlow
-        : tier === "standard"
-          ? colors.chunkGlow
-          : tierCfg.glow;
+      : dailyReg
+        ? dailyReg.accentColor
+        : isBoss
+          ? colors.bossGlow
+          : tier === "standard"
+            ? colors.chunkGlow
+            : tierCfg.glow;
     ctx.shadowBlur = chunk.solved || isBoss || tier !== "standard" ? 30 : 24;
     ctx.shadowOffsetY = 6;
     ctx.fillStyle = chunk.solved ? colors.chunkSolvedBg : colors.chunkBg;
@@ -454,12 +457,14 @@ export function createRenderer(canvas, camera, game) {
     // Outer chunk border
     ctx.strokeStyle = chunk.solved
       ? colors.solvedBorder
-      : isBoss
-        ? colors.bossBorder
-        : tier === "standard"
-          ? colors.chunkBorder
-          : tierCfg.border;
-    ctx.lineWidth = isBoss ? 3.8 : tier === "standard" ? 3 : 3.4;
+      : dailyReg
+        ? dailyReg.accentColor
+        : isBoss
+          ? colors.bossBorder
+          : tier === "standard"
+            ? colors.chunkBorder
+            : tierCfg.border;
+    ctx.lineWidth = isBoss ? 3.8 : tier === "standard" && !dailyReg ? 3 : 3.4;
     ctx.strokeRect(wx0, wy0, size, size);
 
     // Tier-specific decorative corner runes / compass ticks / boss pulse aura
@@ -470,15 +475,27 @@ export function createRenderer(canvas, camera, game) {
       size,
       tier,
       isBoss,
-      isBoss ? colors.bossBorder : tierCfg.border,
+      dailyReg ? dailyReg.accentColor : isBoss ? colors.bossBorder : tierCfg.border,
       now,
       reduceMotion
     );
 
     // Highlight the 4 shared 3x3 corner bridge boxes
-    drawCornerBridges(chunk, wx0, wy0, colors);
+    if (game.state.mode !== "daily") {
+      drawCornerBridges(chunk, wx0, wy0, colors);
+    }
 
-    if (isBoss) {
+    if (dailyReg) {
+      drawChunkBadge(
+        wx0,
+        wy0,
+        size,
+        `${dailyReg.icon} ${dailyReg.name}`,
+        dailyReg.accentColor,
+        dailyReg.accentColor,
+        "#0d1117"
+      );
+    } else if (isBoss) {
       drawChunkBadge(wx0, wy0, size, "♛ DÖNÜM", colors.bossBorder, colors.bossGlow, colors.bossBadgeText);
     } else if (tier !== "standard") {
       drawChunkBadge(

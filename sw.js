@@ -1,4 +1,4 @@
-const CACHE_VERSION = "chunkdoku-pwa-v3";
+const CACHE_VERSION = "chunkdoku-pwa-v4";
 
 const APP_SHELL = [
   "./",
@@ -23,6 +23,7 @@ const APP_SHELL = [
   "./src/main.js",
   "./src/meta.js",
   "./src/modals.js",
+  "./src/modes.js",
   "./src/pwa.js",
   "./src/regions.js",
   "./src/relics.js",

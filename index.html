@@ -39,6 +39,7 @@
       </div>
     </div>
     <div class="roguelike-strip" aria-label="Sefer göstergeleri">
+      <span id="stat-mode" class="rl-pill rl-mode" hidden>Günlük</span>
       <span id="stat-hp" class="rl-pill rl-hp" title="Can (HP)">♥ 3/3</span>
       <span id="stat-energy" class="rl-pill rl-energy" title="Altın / Enerji">◆ 0</span>
       <span id="stat-combo" class="rl-pill rl-combo" title="Kombo">⚡ ×0</span>
@@ -299,15 +300,15 @@
         </button>
       </div>
 
-      <!-- 5) Future Mode Strip -->
+      <!-- 5) Daily & Free Explore Mode Cards -->
       <div class="home-mode-strip">
-        <button id="btn-mode-daily" class="mode-strip-btn" type="button">
-          <span data-i18n="home.daily">Günlük Bulmaca</span>
-          <span class="soon-pill" data-i18n="home.soon">Yakında</span>
+        <button id="btn-mode-daily" class="mode-strip-btn mode-daily" type="button">
+          <span class="mode-strip-title" data-i18n="home.daily">Günlük Bulmaca</span>
+          <span id="home-daily-sub" class="mode-strip-sub">Seri: 0</span>
         </button>
-        <button id="btn-mode-free" class="mode-strip-btn" type="button">
-          <span data-i18n="home.free">Serbest Keşif</span>
-          <span class="soon-pill" data-i18n="home.soon">Yakında</span>
+        <button id="btn-mode-free" class="mode-strip-btn mode-free" type="button">
+          <span class="mode-strip-title" data-i18n="home.free">Serbest Keşif</span>
+          <span id="home-free-sub" class="mode-strip-sub" data-i18n="home.freeSub">Zen · Ölüm Yok</span>
         </button>
       </div>
 

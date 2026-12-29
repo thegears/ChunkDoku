@@ -13,6 +13,7 @@ import { createGameState } from "./state.js";
 
 const canvas = document.getElementById("board");
 const statBadge = document.getElementById("stat-badge");
+const statMode = document.getElementById("stat-mode");
 const statHp = document.getElementById("stat-hp");
 const statEnergy = document.getElementById("stat-energy");
 const statCombo = document.getElementById("stat-combo");
@@ -74,8 +75,16 @@ function lang() {
 }
 
 function updateHud() {
+  const l = lang();
   const { chunkCount, solvedChunks } = game.getStats();
-  statBadge.textContent = t(lang(), "hud.regions", { solved: solvedChunks, total: chunkCount });
+  const mode = game.state.mode;
+  statBadge.textContent = t(l, "hud.regions", { solved: solvedChunks, total: chunkCount });
+  if (statMode) {
+    statMode.hidden = mode === "normal";
+    if (mode === "daily") statMode.textContent = t(l, "mode.daily");
+    else if (mode === "free") statMode.textContent = t(l, "mode.free");
+  }
+  statHp.hidden = mode === "free";
   statHp.textContent = `♥ ${game.state.hp}/${game.state.maxHp}`;
   statEnergy.textContent = `◆ ${game.state.energy}`;
   statCombo.textContent = `⚡ ×${game.state.combo}`;
@@ -177,6 +186,31 @@ const modals = createModalController({
     refresh();
   },
   onRecenter: () => handleCenter(),
+  onStartNormal: () => {
+    game.switchToNormalMode();
+    const active = game.getActiveChunk();
+    camera.centerOnChunk(active.cx, active.cy, true);
+    refresh();
+  },
+  onStartDaily: () => {
+    const status = game.getDailyStatus();
+    if (status.completedToday) {
+      showToast(t(lang(), "toast.dailyAlready"));
+      modals.openHome();
+      return;
+    }
+    game.startDailyMode();
+    camera.centerOnChunk(0, 0, true);
+    showToast(`${status.region.icon} ${status.region.name}`);
+    refresh();
+  },
+  onStartFree: () => {
+    game.startFreeExploreMode();
+    const active = game.getActiveChunk();
+    camera.centerOnChunk(active.cx, active.cy, true);
+    showToast(t(lang(), "toast.freeOpened"));
+    refresh();
+  },
   onToast: showToast,
 });
 
@@ -221,29 +255,42 @@ function handleNumberInput(num) {
     triggerHaptic("combo", game.state.settings);
     renderer.triggerBurstAtCell(sel.gx, sel.gy, "#38bdf8", 12);
     showToast(t(lang(), "toast.shieldBlocked"));
-  } else if (result.wrongEntry && !result.triggerGameOver) {
+  } else if (result.wrongEntry && !result.triggerGameOver && game.state.mode !== "free") {
     playSfx("wrong", game.state.settings);
     triggerHaptic("wrong", game.state.settings);
     showToast(t(lang(), "toast.wrong", { hp: game.state.hp, maxHp: game.state.maxHp }));
+  } else if (result.wrongEntry && game.state.mode === "free") {
+    playSfx("wrong", game.state.settings);
+    triggerHaptic("wrong", game.state.settings);
   } else if (result.comboBonus > 0 && result.newlySolved.length === 0) {
     showToast(t(lang(), "toast.comboBonus", { n: result.comboBonus }));
   } else if (result.newlySolved.length > 0) {
     playSfx("chunk", game.state.settings);
     triggerHaptic("chunk", game.state.settings);
-    // Disperse fog over the 4 neighbor directions of every newly solved chunk
     for (const chunk of result.newlySolved) {
       renderer.triggerBurstAtChunk(chunk.cx, chunk.cy, chunk.isBoss ? "#fbbf24" : "#34d399", 18);
-      for (const [dx, dy] of NEIGHBOR_DIRS) {
-        renderer.triggerFogClear(chunk.cx + dx, chunk.cy + dy);
+      if (game.state.mode !== "daily") {
+        for (const [dx, dy] of NEIGHBOR_DIRS) {
+          renderer.triggerFogClear(chunk.cx + dx, chunk.cy + dy);
+        }
       }
     }
-    const solvedMilestone = result.milestoneSolved || result.newlySolved.some((c) => c.isBoss);
-    showToast(
-      t(lang(), solvedMilestone ? "toast.milestoneSolved" : "toast.chunkSolved", {
-        r: result.reward,
-        m: result.metaEarned || 0,
-      })
-    );
+    if (game.state.mode === "daily") {
+      showToast(
+        t(lang(), "toast.dailySolved", {
+          m: result.dailySolvedReward || 0,
+          s: result.dailyStreak || 1,
+        })
+      );
+    } else {
+      const solvedMilestone = result.milestoneSolved || result.newlySolved.some((c) => c.isBoss);
+      showToast(
+        t(lang(), solvedMilestone ? "toast.milestoneSolved" : "toast.chunkSolved", {
+          r: result.reward,
+          m: result.metaEarned || 0,
+        })
+      );
+    }
   }
   refresh();
 

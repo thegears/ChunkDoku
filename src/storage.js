@@ -4,6 +4,31 @@ import { createDefaultMetaUpgrades, normalizeMetaUpgrades } from "./meta.js";
 import { REGION_BY_ID } from "./regions.js";
 
 const SETTINGS_KEY = "chunkdoku_settings";
+const FREE_EXPLORE_KEY = "chunkdoku_free_v1";
+
+function createDefaultDailyState() {
+  return {
+    dateKey: "",
+    completed: false,
+    elapsedSeconds: 0,
+    streak: 0,
+    lastCompletedDate: "",
+    rewardClaimedDate: "",
+  };
+}
+
+function normalizeDailyState(raw) {
+  const d = createDefaultDailyState();
+  if (!raw || typeof raw !== "object") return d;
+  return {
+    dateKey: typeof raw.dateKey === "string" ? raw.dateKey : "",
+    completed: Boolean(raw.completed),
+    elapsedSeconds: Number.isFinite(raw.elapsedSeconds) ? Math.max(0, Math.floor(raw.elapsedSeconds)) : 0,
+    streak: Number.isFinite(raw.streak) ? Math.max(0, Math.floor(raw.streak)) : 0,
+    lastCompletedDate: typeof raw.lastCompletedDate === "string" ? raw.lastCompletedDate : "",
+    rewardClaimedDate: typeof raw.rewardClaimedDate === "string" ? raw.rewardClaimedDate : "",
+  };
+}
 
 function getDefaultSettings() {
   return {
@@ -29,6 +54,7 @@ const DEFAULT_FLAGS = {
   metaCurrency: 0,
   metaUpgrades: createDefaultMetaUpgrades(),
   discoveredRegions: ["meadow_origin"],
+  dailyState: createDefaultDailyState(),
 };
 
 function readJson(key) {
@@ -49,8 +75,7 @@ function writeJson(key, value) {
   }
 }
 
-/* ---- Run Progress (cleared on New Game) ---- */
-export function saveGameState(state) {
+function serializeRun(state) {
   const chunks = Array.from(state.chunks.values()).map((c) => ({
     cx: c.cx,
     cy: c.cy,
@@ -72,7 +97,7 @@ export function saveGameState(state) {
     ]);
   }
 
-  writeJson(STORAGE_KEYS.progress, {
+  return {
     version: 1,
     chunks,
     cells,
@@ -97,7 +122,32 @@ export function saveGameState(state) {
     relics: Array.isArray(state.relics) ? state.relics.slice(0, 3) : [],
     shieldReady: Boolean(state.shieldReady),
     gameOver: Boolean(state.gameOver),
-  });
+  };
+}
+
+/* ---- Run Progress (cleared on New Game) ---- */
+export function saveGameState(state) {
+  writeJson(STORAGE_KEYS.progress, serializeRun(state));
+}
+
+export function saveFreeExploreState(state) {
+  writeJson(FREE_EXPLORE_KEY, serializeRun(state));
+}
+
+export function loadFreeExploreState() {
+  const data = readJson(FREE_EXPLORE_KEY);
+  if (!data || data.version !== 1 || !Array.isArray(data.chunks) || !Array.isArray(data.cells)) {
+    return null;
+  }
+  return data;
+}
+
+export function clearFreeExploreState() {
+  try {
+    localStorage.removeItem(FREE_EXPLORE_KEY);
+  } catch {
+    // Ignore storage errors
+  }
 }
 
 export function loadGameState() {
@@ -158,6 +208,7 @@ export function saveSettings(settings) {
 export function clearAllStorage() {
   try {
     localStorage.removeItem(STORAGE_KEYS.progress);
+    localStorage.removeItem(FREE_EXPLORE_KEY);
     localStorage.removeItem(STORAGE_KEYS.settings);
     localStorage.removeItem(SETTINGS_KEY);
     localStorage.removeItem(STORAGE_KEYS.flags);
@@ -170,7 +221,11 @@ export function clearAllStorage() {
 export function loadFlags() {
   const saved = readJson(STORAGE_KEYS.flags);
   if (!saved || typeof saved !== "object") {
-    return { ...DEFAULT_FLAGS, metaUpgrades: createDefaultMetaUpgrades() };
+    return {
+      ...DEFAULT_FLAGS,
+      metaUpgrades: createDefaultMetaUpgrades(),
+      dailyState: createDefaultDailyState(),
+    };
   }
   const rawRegions = Array.isArray(saved.discoveredRegions)
     ? saved.discoveredRegions
@@ -193,6 +248,7 @@ export function loadFlags() {
     metaCurrency: Number.isFinite(saved.metaCurrency) ? Math.max(0, Math.floor(saved.metaCurrency)) : 0,
     metaUpgrades: normalizeMetaUpgrades(saved.metaUpgrades),
     discoveredRegions: Array.from(new Set(rawRegions)),
+    dailyState: normalizeDailyState(saved.dailyState),
   };
 }
 
@@ -218,5 +274,6 @@ export function saveFlags(flags) {
     metaCurrency: Math.max(0, Math.floor(flags.metaCurrency || 0)),
     metaUpgrades: normalizeMetaUpgrades(flags.metaUpgrades),
     discoveredRegions: safeRegions,
+    dailyState: normalizeDailyState(flags.dailyState),
   });
 }
