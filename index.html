@@ -314,28 +314,49 @@
     </div>
   </div>
 
-  <!-- Discovery Atlas Modal (z-index: 62) -->
+  <!-- Discovery Atlas Codex Modal (z-index: 62) -->
   <div id="atlas-modal" class="modal-backdrop modal-meta" role="dialog" aria-modal="true" aria-labelledby="atlas-title" hidden>
-    <div class="modal-card atlas-card">
-      <div class="modal-header">
+    <div class="modal-card codex-card">
+      <div class="codex-rivets" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+      <div class="modal-header codex-header">
         <div>
-          <h2 id="atlas-title" data-i18n="atlas.title">Keşifler / Atlas</h2>
-          <p class="modal-subtitle"><strong id="atlas-progress">1/50</strong> <span data-i18n="atlas.sub">bölge keşfedildi</span></p>
+          <h2 id="atlas-title" class="codex-title" data-i18n="codex.atlasTitle">BÖLGE ATLASI</h2>
+          <p class="codex-counter"><strong id="atlas-progress">1/50</strong> <span data-i18n="codex.discovered">Keşfedildi</span></p>
         </div>
-        <button id="btn-atlas-close" class="close-btn" type="button" aria-label="Atlası kapat">✕</button>
+        <button id="btn-atlas-close" class="codex-close-btn" type="button" aria-label="Atlası kapat">✕</button>
       </div>
-      <div id="atlas-grid" class="atlas-grid"></div>
+      <div class="codex-divider" aria-hidden="true"></div>
+      <div id="atlas-tabs" class="codex-tabs" role="tablist" aria-label="Nadirlik filtresi">
+        <button type="button" class="codex-tab is-active" data-atlas-filter="all" data-i18n="codex.filterAll">Tümü</button>
+        <button type="button" class="codex-tab" data-atlas-filter="common" data-i18n="rarity.common">Sıradan</button>
+        <button type="button" class="codex-tab" data-atlas-filter="rare" data-i18n="rarity.rare">Nadir</button>
+        <button type="button" class="codex-tab" data-atlas-filter="epic" data-i18n="rarity.epic">Epik</button>
+        <button type="button" class="codex-tab" data-atlas-filter="legendary" data-i18n="rarity.legendary">Efsanevi</button>
+      </div>
+      <div id="atlas-grid" class="codex-grid"></div>
     </div>
   </div>
 
-  <!-- Relics Sub-Modal (z-index: 60) -->
+  <!-- Relics Codex Sub-Modal (z-index: 60) -->
   <div id="relics-modal" class="modal-backdrop modal-sub" role="dialog" aria-modal="true" aria-labelledby="relics-title" hidden>
-    <div class="modal-card">
-      <div class="modal-header">
-        <h2 id="relics-title" data-i18n="relics.title">Yadigarlar</h2>
-        <button id="btn-relics-close" class="close-btn" type="button" aria-label="Yadigarları kapat">✕</button>
+    <div class="modal-card codex-card">
+      <div class="codex-rivets" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+      <div class="modal-header codex-header">
+        <div>
+          <h2 id="relics-title" class="codex-title" data-i18n="codex.relicsTitle">YADİGAR KODEKSİ</h2>
+          <p class="codex-counter"><strong id="relics-progress">0/5</strong> <span data-i18n="codex.owned">Aktif</span></p>
+        </div>
+        <button id="btn-relics-close" class="codex-close-btn" type="button" aria-label="Yadigarları kapat">✕</button>
       </div>
-      <div id="relics-list" class="relics-list"></div>
+      <div class="codex-divider" aria-hidden="true"></div>
+      <div id="relics-tabs" class="codex-tabs" role="tablist" aria-label="Nadirlik filtresi">
+        <button type="button" class="codex-tab is-active" data-relic-filter="all" data-i18n="codex.filterAll">Tümü</button>
+        <button type="button" class="codex-tab" data-relic-filter="common" data-i18n="rarity.common">Sıradan</button>
+        <button type="button" class="codex-tab" data-relic-filter="rare" data-i18n="rarity.rare">Nadir</button>
+        <button type="button" class="codex-tab" data-relic-filter="epic" data-i18n="rarity.epic">Epik</button>
+        <button type="button" class="codex-tab" data-relic-filter="legendary" data-i18n="rarity.legendary">Efsanevi</button>
+      </div>
+      <div id="relics-list" class="codex-grid"></div>
     </div>
   </div>
 

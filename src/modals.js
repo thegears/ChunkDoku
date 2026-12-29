@@ -42,12 +42,15 @@ export function createModalController({
   const atlasModal = document.getElementById("atlas-modal");
   const atlasProgressEl = document.getElementById("atlas-progress");
   const atlasGridEl = document.getElementById("atlas-grid");
+  const atlasTabs = document.querySelectorAll("[data-atlas-filter]");
   const btnHomeAtlas = document.getElementById("btn-home-atlas");
 
   const pauseModal = document.getElementById("pause-modal");
   const settingsModal = document.getElementById("settings-modal");
   const tutorialModal = document.getElementById("tutorial-modal");
   const relicsModal = document.getElementById("relics-modal");
+  const relicsProgressEl = document.getElementById("relics-progress");
+  const relicTabs = document.querySelectorAll("[data-relic-filter]");
   const relicChoiceModal = document.getElementById("relic-choice-modal");
   const relicsListEl = document.getElementById("relics-list");
   const relicChoiceListEl = document.getElementById("relic-choice-list");
@@ -97,6 +100,8 @@ export function createModalController({
   let activeChoiceModal = false;
   let activeEndModal = null; // "gameover" | null
   let returnTarget = null; // "pause" | "home" | null
+  let atlasFilter = "all";
+  let relicFilter = "all";
   let tutorialStep = 0;
   let isTransitioning = false;
   let failsafeTimer = 0;
@@ -219,32 +224,30 @@ export function createModalController({
     atlasProgressEl.textContent = `${discovered.size}/${REGIONS.length}`;
     atlasGridEl.innerHTML = "";
 
-    const order = ["common", "rare", "epic", "legendary"];
-    for (const rarityId of order) {
-      const rarity = REGION_RARITIES[rarityId];
-      const groupRegions = REGIONS.filter((r) => r.rarity === rarityId);
-      const foundCount = groupRegions.filter((r) => discovered.has(r.id)).length;
+    for (const tab of atlasTabs) {
+      tab.classList.toggle("is-active", tab.dataset.atlasFilter === atlasFilter);
+    }
 
-      const header = document.createElement("div");
-      header.className = "atlas-group-head";
-      header.style.setProperty("--rarity-color", rarity.color);
-      header.innerHTML = `<span>${t(l, `rarity.${rarityId}`)}</span><span>${foundCount}/${groupRegions.length}</span>`;
-      atlasGridEl.appendChild(header);
+    const filtered =
+      atlasFilter === "all" ? REGIONS : REGIONS.filter((r) => r.rarity === atlasFilter);
 
-      for (const region of groupRegions) {
-        const isFound = discovered.has(region.id);
-        const item = document.createElement("div");
-        item.className = `atlas-item ${isFound ? "is-discovered" : "is-hidden"}`;
-        if (isFound) item.style.setProperty("--biome-color", region.accentColor);
-        item.innerHTML = `
-          <div class="atlas-item-head">
-            <span class="atlas-item-icon" aria-hidden="true">${isFound ? region.icon : "◌"}</span>
-            <span class="atlas-item-name">${isFound ? region.name : "???"}</span>
-          </div>
-          <span class="atlas-item-desc">${t(l, "atlas.minDist", { n: region.minDist })}</span>
-        `;
-        atlasGridEl.appendChild(item);
-      }
+    for (const region of filtered) {
+      const isFound = discovered.has(region.id);
+      const item = document.createElement("div");
+      item.className = `codex-item ${isFound ? "is-discovered" : "is-hidden"}`;
+      if (isFound) item.style.setProperty("--biome-color", region.accentColor);
+      item.innerHTML = `
+        <div class="codex-item-icon" aria-hidden="true">${region.icon}</div>
+        <div class="codex-item-body">
+          <span class="codex-item-name">${isFound ? region.name : "???"}</span>
+          <span class="codex-item-meta">${
+            isFound
+              ? t(l, `rarity.${region.rarity}`)
+              : t(l, "atlas.minDist", { n: region.minDist })
+          }</span>
+        </div>
+      `;
+      atlasGridEl.appendChild(item);
     }
   }
 
@@ -355,30 +358,38 @@ export function createModalController({
 
   function renderRelicsCatalog() {
     const l = lang();
+    if (relicsProgressEl) relicsProgressEl.textContent = `${game.state.relics.length}/${RELICS.length}`;
     relicsListEl.innerHTML = "";
-    for (const relic of RELICS) {
+
+    for (const tab of relicTabs) {
+      tab.classList.toggle("is-active", tab.dataset.relicFilter === relicFilter);
+    }
+
+    const filtered =
+      relicFilter === "all" ? RELICS : RELICS.filter((r) => r.rarity === relicFilter);
+
+    for (const relic of filtered) {
       const owned = game.hasRelic(relic.id);
       const rarity = getRarityInfo(relic.rarity);
       const card = document.createElement("div");
-      card.className = `relic-card rarity-${rarity.id} ${owned ? "is-owned" : "is-locked"}`;
+      card.className = `codex-item ${owned ? "is-discovered" : "is-hidden"} rarity-${rarity.id}`;
+      card.style.setProperty("--rarity-color", rarity.color);
       const stateTag =
         relic.id === "shield" && owned
           ? game.state.shieldReady
-            ? ` · ${t(l, "relic.stateReady")}`
-            : ` · ${t(l, "relic.stateSpent")}`
+            ? t(l, "relic.stateReady")
+            : t(l, "relic.stateSpent")
           : owned
-            ? ` · ${t(l, "relic.stateActive")}`
-            : "";
+            ? t(l, "relic.stateActive")
+            : t(l, `rarity.${rarity.id}`);
       card.innerHTML = `
-        <div class="relic-card-icon" aria-hidden="true">${relic.icon}</div>
-        <div class="relic-card-body">
-          <div class="relic-card-head">
-            <span class="relic-card-title">${t(l, `relic.${relic.id}.name`)}${stateTag}</span>
-            <span class="rarity-badge">${t(l, `rarity.${rarity.id}`)}</span>
-          </div>
-          <span class="relic-card-desc">${t(l, `relic.${relic.id}.desc`)}</span>
+        <div class="codex-item-icon" aria-hidden="true">${relic.icon}</div>
+        <div class="codex-item-body">
+          <span class="codex-item-name">${owned ? t(l, `relic.${relic.id}.name`) : "???"}</span>
+          <span class="codex-item-meta">${stateTag}</span>
         </div>
       `;
+      card.title = t(l, `relic.${relic.id}.desc`);
       relicsListEl.appendChild(card);
     }
   }
@@ -733,6 +744,18 @@ export function createModalController({
   );
   btnHomeAtlas?.addEventListener("click", openAtlas);
   document.getElementById("btn-atlas-close").addEventListener("click", closeAtlas);
+  for (const tab of atlasTabs) {
+    tab.addEventListener("click", () => {
+      atlasFilter = tab.dataset.atlasFilter || "all";
+      renderAtlasModal();
+    });
+  }
+  for (const tab of relicTabs) {
+    tab.addEventListener("click", () => {
+      relicFilter = tab.dataset.relicFilter || "all";
+      renderRelicsCatalog();
+    });
+  }
   document.getElementById("btn-home-stats").addEventListener("click", openStats);
   document.getElementById("btn-stats-close").addEventListener("click", closeStats);
   document.getElementById("btn-home-achievements").addEventListener("click", openAtlas);
