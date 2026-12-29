@@ -1,5 +1,6 @@
 import { drawAtlasLandmarks } from "./atlas.js";
 import { CELL_SIZE, CHUNK_SIZE, STEP } from "./constants.js";
+import { getRegionAtWorld } from "./regions.js";
 
 const DISSIPATE_MS = 680; // 0.5–0.8s smooth cloud scatter
 const FOG_TILE_SIZE = 320; // World-space tile size for infinite drifting clouds
@@ -158,15 +159,20 @@ export function createFogRenderer() {
           const py = (ty + ry) * FOG_TILE_SIZE;
           const rad = FOG_TILE_SIZE * (0.48 + rr * 0.42);
           const isLight = i === 0;
+          const region = themeName === "light" ? null : getRegionAtWorld(px, py);
+          const [br, bg, bb] = region ? region.cloudRgb : [cr, cg, cb];
           const grad = fctx.createRadialGradient(px, py, rad * 0.08, px, py, rad);
           if (isLight) {
-            grad.addColorStop(0, `rgba(${hr}, ${hg}, ${hb}, 0.34)`);
-            grad.addColorStop(0.55, `rgba(${cr}, ${cg}, ${cb}, 0.16)`);
+            const mr = Math.round((br + hr) * 0.5);
+            const mg = Math.round((bg + hg) * 0.5);
+            const mb = Math.round((bb + hb) * 0.5);
+            grad.addColorStop(0, `rgba(${mr}, ${mg}, ${mb}, 0.5)`);
+            grad.addColorStop(0.55, `rgba(${br}, ${bg}, ${bb}, 0.24)`);
           } else {
-            grad.addColorStop(0, `rgba(${cr}, ${cg}, ${cb}, 0.42)`);
-            grad.addColorStop(0.6, `rgba(${cr}, ${cg}, ${cb}, 0.2)`);
+            grad.addColorStop(0, `rgba(${br}, ${bg}, ${bb}, 0.58)`);
+            grad.addColorStop(0.6, `rgba(${br}, ${bg}, ${bb}, 0.28)`);
           }
-          grad.addColorStop(1, `rgba(${cr}, ${cg}, ${cb}, 0)`);
+          grad.addColorStop(1, `rgba(${br}, ${bg}, ${bb}, 0)`);
           fctx.fillStyle = grad;
           fctx.beginPath();
           fctx.arc(px, py, rad, 0, Math.PI * 2);

@@ -163,6 +163,7 @@
         <button id="btn-home-play" class="menu-btn menu-btn-primary" type="button">Devam Et</button>
         <button id="btn-home-new" class="menu-btn" type="button">Yeni Run</button>
         <button id="btn-home-meta" class="menu-btn" type="button">Kalıcı Yükseltmeler</button>
+        <button id="btn-home-atlas" class="menu-btn" type="button">Keşifler / Atlas</button>
         <button id="btn-home-tutorial" class="menu-btn" type="button">Nasıl Oynanır</button>
         <button id="btn-home-settings" class="menu-btn" type="button">Ayarlar</button>
       </div>
@@ -180,6 +181,20 @@
         <button id="btn-meta-close" class="close-btn" type="button" aria-label="Mağazayı kapat">✕</button>
       </div>
       <div id="meta-list" class="relics-list"></div>
+    </div>
+  </div>
+
+  <!-- Discovery Atlas Modal (z-index: 62) -->
+  <div id="atlas-modal" class="modal-backdrop modal-meta" role="dialog" aria-modal="true" aria-labelledby="atlas-title" hidden>
+    <div class="modal-card atlas-card">
+      <div class="modal-header">
+        <div>
+          <h2 id="atlas-title">Keşifler / Atlas</h2>
+          <p class="modal-subtitle"><strong id="atlas-progress">1/36</strong> bölge keşfedildi</p>
+        </div>
+        <button id="btn-atlas-close" class="close-btn" type="button" aria-label="Atlası kapat">✕</button>
+      </div>
+      <div id="atlas-grid" class="atlas-grid"></div>
     </div>
   </div>
 

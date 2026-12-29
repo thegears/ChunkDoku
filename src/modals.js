@@ -1,5 +1,6 @@
 import { TRANSITION_FAILSAFE_MS } from "./constants.js";
 import { META_UPGRADES, getUpgradeCost } from "./meta.js";
+import { REGIONS } from "./regions.js";
 import { RELICS, getRarityInfo, getRelicById, pickRelicChoices } from "./relics.js";
 
 const TUTORIAL_STEPS = [
@@ -40,6 +41,10 @@ export function createModalController({
   const btnHomeNew = document.getElementById("btn-home-new");
   const metaBalanceEl = document.getElementById("meta-modal-balance");
   const metaListEl = document.getElementById("meta-list");
+  const atlasModal = document.getElementById("atlas-modal");
+  const atlasProgressEl = document.getElementById("atlas-progress");
+  const atlasGridEl = document.getElementById("atlas-grid");
+  const btnHomeAtlas = document.getElementById("btn-home-atlas");
 
   const pauseModal = document.getElementById("pause-modal");
   const settingsModal = document.getElementById("settings-modal");
@@ -72,6 +77,7 @@ export function createModalController({
 
   let activeHome = false;
   let activeMeta = false;
+  let activeAtlas = false;
   let activePause = false;
   let activeSubModal = null; // "settings" | "tutorial" | "relics" | null
   let activeChoiceModal = false;
@@ -109,6 +115,7 @@ export function createModalController({
   function syncBodyVisibility() {
     mainMenuModal.hidden = !activeHome;
     metaModal.hidden = !activeMeta;
+    atlasModal.hidden = !activeAtlas;
     pauseModal.hidden = !activePause;
     settingsModal.hidden = activeSubModal !== "settings";
     tutorialModal.hidden = activeSubModal !== "tutorial";
@@ -124,6 +131,49 @@ export function createModalController({
     const hasRun = game.hasActiveRun();
     btnHomePlay.textContent = hasRun ? "Devam Et" : "Oyna";
     btnHomeNew.hidden = !hasRun;
+    const found = (game.state.flags.discoveredRegions || []).length;
+    if (btnHomeAtlas) btnHomeAtlas.textContent = `Keşifler / Atlas (${found}/${REGIONS.length})`;
+  }
+
+  function renderAtlasModal() {
+    const discovered = new Set(game.state.flags.discoveredRegions || []);
+    atlasProgressEl.textContent = `${discovered.size}/${REGIONS.length}`;
+    atlasGridEl.innerHTML = "";
+    for (const region of REGIONS) {
+      const isFound = discovered.has(region.id);
+      const item = document.createElement("div");
+      item.className = `atlas-item ${isFound ? "is-discovered" : "is-hidden"}`;
+      if (isFound) item.style.setProperty("--biome-color", region.accentColor);
+      item.innerHTML = `
+        <div class="atlas-item-head">
+          <span class="atlas-item-icon" aria-hidden="true">${isFound ? region.icon : "◌"}</span>
+          <span class="atlas-item-name">${isFound ? region.name : "???"}</span>
+        </div>
+        <span class="atlas-item-desc">${isFound ? region.desc : "Bu bölge henüz sislerin ardında."}</span>
+      `;
+      atlasGridEl.appendChild(item);
+    }
+  }
+
+  function openAtlas() {
+    onResetInput?.();
+    returnTarget = "home";
+    activeHome = false;
+    activeAtlas = true;
+    renderAtlasModal();
+    syncBodyVisibility();
+    pulseTransition();
+  }
+
+  function closeAtlas() {
+    activeAtlas = false;
+    if (returnTarget === "home") {
+      activeHome = true;
+      syncHomeUI();
+    }
+    returnTarget = null;
+    syncBodyVisibility();
+    pulseTransition();
   }
 
   function renderMetaShop() {
@@ -406,6 +456,8 @@ export function createModalController({
   function handleEscape() {
     if (activeChoiceModal) {
       closeRelicChoice();
+    } else if (activeAtlas) {
+      closeAtlas();
     } else if (activeMeta) {
       closeMetaShop();
     } else if (activeEndModal === "victory") {
@@ -447,6 +499,8 @@ export function createModalController({
   document.getElementById("btn-home-meta").addEventListener("click", () =>
     openMetaShop({ fromHome: true })
   );
+  btnHomeAtlas?.addEventListener("click", openAtlas);
+  document.getElementById("btn-atlas-close").addEventListener("click", closeAtlas);
   document.getElementById("btn-home-tutorial").addEventListener("click", () =>
     openSubModal("tutorial", { fromHome: true })
   );
@@ -529,6 +583,7 @@ export function createModalController({
       isTransitioning ||
       activeHome ||
       activeMeta ||
+      activeAtlas ||
       activePause ||
       activeSubModal !== null ||
       activeChoiceModal ||

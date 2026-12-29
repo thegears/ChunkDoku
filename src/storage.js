@@ -1,5 +1,6 @@
 import { STORAGE_KEYS } from "./constants.js";
 import { createDefaultMetaUpgrades, normalizeMetaUpgrades } from "./meta.js";
+import { REGION_BY_ID } from "./regions.js";
 
 const DEFAULT_SETTINGS = {
   theme: "slate",
@@ -14,6 +15,7 @@ const DEFAULT_FLAGS = {
   totalSolvedChunks: 0,
   metaCurrency: 0,
   metaUpgrades: createDefaultMetaUpgrades(),
+  discoveredRegions: ["origin_haven"],
 };
 
 function readJson(key) {
@@ -118,6 +120,11 @@ export function loadFlags() {
   if (!saved || typeof saved !== "object") {
     return { ...DEFAULT_FLAGS, metaUpgrades: createDefaultMetaUpgrades() };
   }
+  const rawRegions = Array.isArray(saved.discoveredRegions)
+    ? saved.discoveredRegions.filter((id) => REGION_BY_ID[id])
+    : [];
+  if (!rawRegions.includes("origin_haven")) rawRegions.unshift("origin_haven");
+
   return {
     tutorialSeen: Boolean(saved.tutorialSeen),
     bestChunks: Number.isFinite(saved.bestChunks)
@@ -130,10 +137,16 @@ export function loadFlags() {
     totalSolvedChunks: Number.isFinite(saved.totalSolvedChunks) ? saved.totalSolvedChunks : 0,
     metaCurrency: Number.isFinite(saved.metaCurrency) ? Math.max(0, Math.floor(saved.metaCurrency)) : 0,
     metaUpgrades: normalizeMetaUpgrades(saved.metaUpgrades),
+    discoveredRegions: Array.from(new Set(rawRegions)),
   };
 }
 
 export function saveFlags(flags) {
+  const safeRegions = Array.isArray(flags.discoveredRegions)
+    ? Array.from(new Set(flags.discoveredRegions.filter((id) => REGION_BY_ID[id])))
+    : ["origin_haven"];
+  if (!safeRegions.includes("origin_haven")) safeRegions.unshift("origin_haven");
+
   writeJson(STORAGE_KEYS.flags, {
     tutorialSeen: Boolean(flags.tutorialSeen),
     bestChunks: Math.max(0, Math.floor(flags.bestChunks || 0)),
@@ -142,5 +155,6 @@ export function saveFlags(flags) {
     totalSolvedChunks: Math.max(0, Math.floor(flags.totalSolvedChunks || 0)),
     metaCurrency: Math.max(0, Math.floor(flags.metaCurrency || 0)),
     metaUpgrades: normalizeMetaUpgrades(flags.metaUpgrades),
+    discoveredRegions: safeRegions,
   });
 }

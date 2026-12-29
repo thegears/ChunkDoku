@@ -193,14 +193,24 @@ function handleExpandSlot(slot) {
   if (result.ok) {
     const tierCfg = ZONE_TIERS[result.chunk.tier] || ZONE_TIERS.standard;
     renderer.triggerFogClear(slot.cx, slot.cy);
-    renderer.triggerBurstAtChunk(slot.cx, slot.cy, result.chunk.isBoss ? "#fbbf24" : tierCfg.border, 16);
+    renderer.triggerBurstAtChunk(
+      slot.cx,
+      slot.cy,
+      result.discoveredRegion ? result.discoveredRegion.accentColor : result.chunk.isBoss ? "#fbbf24" : tierCfg.border,
+      16
+    );
     camera.animateToChunk(slot.cx, slot.cy, { fit: false, onUpdate: requestRender });
     const radarMsg = result.radarRevealed > 0 ? ` · 📡 +${result.radarRevealed} kare` : "";
-    showToast(
-      result.chunk.isBoss
-        ? `★ ${result.chunk.index}. Bölge: BOSS Çekirdeği!${radarMsg}`
-        : `${tierCfg.label} Bölge (${tierCfg.badge}) açıldı!${radarMsg}`
-    );
+    if (result.discoveredRegion) {
+      const r = result.discoveredRegion;
+      showToast(`${r.icon} ${r.name} Keşfedildi! (+${r.rewardMeta} Öz)${radarMsg}`);
+    } else {
+      showToast(
+        result.chunk.isBoss
+          ? `★ ${result.chunk.index}. Bölge: BOSS Çekirdeği!${radarMsg}`
+          : `${tierCfg.label} Bölge (${tierCfg.badge}) açıldı!${radarMsg}`
+      );
+    }
     refresh();
   } else if (result.reason === "conflict") {
     showToast("Bu köşeler arasında çakışma var, başka yön seç.");

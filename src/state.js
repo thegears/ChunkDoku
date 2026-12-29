@@ -10,6 +10,7 @@ import {
 } from "./constants.js";
 import { createEmptyGrid, generateChunkPuzzle } from "./generator.js";
 import { META_UPGRADE_BY_ID, getMetaBonuses, getUpgradeCost } from "./meta.js";
+import { getRegionAtChunk } from "./regions.js";
 import { MAX_RELIC_SLOTS, RELIC_BY_ID } from "./relics.js";
 import {
   clearGameState,
@@ -251,12 +252,23 @@ export function createGameState() {
     }
     const radarRevealed = nextIndex > 1 ? applyRadarToChunk(chunk) : 0;
 
+    const region = getRegionAtChunk(cx, cy);
+    let discoveredRegion = null;
+    let flagsDirty = false;
+    if (!state.flags.discoveredRegions.includes(region.id)) {
+      state.flags.discoveredRegions.push(region.id);
+      if (region.rewardMeta > 0) state.flags.metaCurrency += region.rewardMeta;
+      discoveredRegion = region;
+      flagsDirty = true;
+    }
+
     if (state.chunks.size > state.flags.bestChunks) {
       state.flags.bestChunks = state.chunks.size;
-      saveFlags(state.flags);
+      flagsDirty = true;
     }
+    if (flagsDirty) saveFlags(state.flags);
     saveGameState(state);
-    return { ok: true, chunk, radarRevealed };
+    return { ok: true, chunk, radarRevealed, region, discoveredRegion };
   }
 
   function isCornerBridgeSolved(chunk, dx, dy) {

@@ -1,3 +1,5 @@
+import { getRegionAtWorld } from "./regions.js";
+
 const ATLAS_TILE = 380;
 
 function hash2d(tx, ty, i) {
@@ -211,8 +213,134 @@ function drawDashedRoute(ctx, tx, ty, stroke) {
   ctx.restore();
 }
 
+function drawLightning(ctx, x, y, s, stroke, fill) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = fill;
+  ctx.strokeStyle = stroke;
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(s * 0.12, -s * 0.85);
+  ctx.lineTo(-s * 0.35, -s * 0.05);
+  ctx.lineTo(s * 0.04, -s * 0.05);
+  ctx.lineTo(-s * 0.18, s * 0.85);
+  ctx.lineTo(s * 0.38, -s * 0.2);
+  ctx.lineTo(-s * 0.02, -s * 0.2);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawFlame(ctx, x, y, s, stroke, fill) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = fill;
+  ctx.strokeStyle = stroke;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(0, -s * 0.82);
+  ctx.bezierCurveTo(s * 0.55, -s * 0.25, s * 0.58, s * 0.55, 0, s * 0.72);
+  ctx.bezierCurveTo(-s * 0.58, s * 0.55, -s * 0.55, -s * 0.25, 0, -s * 0.82);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawWave(ctx, x, y, s, stroke) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.strokeStyle = stroke;
+  ctx.lineWidth = 1.8;
+  ctx.lineCap = "round";
+  for (let row = -1; row <= 1; row++) {
+    const oy = row * s * 0.32;
+    ctx.beginPath();
+    ctx.moveTo(-s * 0.85, oy);
+    ctx.quadraticCurveTo(-s * 0.42, oy - s * 0.24, 0, oy);
+    ctx.quadraticCurveTo(s * 0.42, oy + s * 0.24, s * 0.85, oy);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawForest(ctx, x, y, s, stroke, fill) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = fill;
+  ctx.strokeStyle = stroke;
+  ctx.lineWidth = 1.3;
+  for (const [ox, sc] of [[-s * 0.42, 0.75], [0, 1], [s * 0.42, 0.8]]) {
+    ctx.beginPath();
+    ctx.moveTo(ox, -s * 0.65 * sc);
+    ctx.lineTo(ox + s * 0.32 * sc, s * 0.4 * sc);
+    ctx.lineTo(ox - s * 0.32 * sc, s * 0.4 * sc);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawPyramid(ctx, x, y, s, stroke, fill) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = fill;
+  ctx.strokeStyle = stroke;
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(0, -s * 0.68);
+  ctx.lineTo(s * 0.78, s * 0.48);
+  ctx.lineTo(-s * 0.78, s * 0.48);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(-s * 0.28, -s * 0.26);
+  ctx.lineTo(s * 0.28, -s * 0.26);
+  ctx.moveTo(-s * 0.52, s * 0.1);
+  ctx.lineTo(s * 0.52, s * 0.1);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawCrystal(ctx, x, y, s, stroke, fill) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = fill;
+  ctx.strokeStyle = stroke;
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(0, -s * 0.82);
+  ctx.lineTo(s * 0.42, -s * 0.1);
+  ctx.lineTo(s * 0.24, s * 0.72);
+  ctx.lineTo(-s * 0.24, s * 0.72);
+  ctx.lineTo(-s * 0.42, -s * 0.1);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawPortal(ctx, x, y, s, stroke) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.strokeStyle = stroke;
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.arc(0, 0, s * 0.68, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([6, 6]);
+  ctx.beginPath();
+  ctx.arc(0, 0, s * 0.42, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.restore();
+}
+
 /**
- * Draws deterministic fantasy cartography silhouettes onto the fog mask context
+ * Draws deterministic biome-matched fantasy cartography silhouettes onto the fog mask
  * BEFORE destination-out cutouts so open chunks cleanly reveal through them.
  */
 export function drawAtlasLandmarks(fctx, bounds, themeName) {
@@ -226,22 +354,33 @@ export function drawAtlasLandmarks(fctx, bounds, themeName) {
       // Sparse deterministic distribution
       const presence = hash2d(tx, ty, 1);
       drawDashedRoute(fctx, tx, ty, getInkColor(themeName, 0.16));
-      if (presence < 0.28) continue;
+      if (presence < 0.25) continue;
 
       const x = (tx + 0.18 + hash2d(tx, ty, 2) * 0.64) * ATLAS_TILE;
       const y = (ty + 0.18 + hash2d(tx, ty, 3) * 0.64) * ATLAS_TILE;
       const s = 48 + hash2d(tx, ty, 4) * 44;
-      const alpha = 0.16 + hash2d(tx, ty, 5) * 0.12;
-      const stroke = getInkColor(themeName, alpha);
-      const fill = getInkColor(themeName, alpha * 0.42);
+      const alpha = 0.2 + hash2d(tx, ty, 5) * 0.14;
+      const region = getRegionAtWorld(x, y);
+      const stroke = themeName === "light" ? getInkColor(themeName, alpha) : region.accentColor;
+      const fill = getInkColor(themeName, alpha * 0.35);
       const accent = getAccentInk(themeName, alpha * 0.9);
-      const kind = Math.floor(hash2d(tx, ty, 6) * 5);
 
-      if (kind === 0) drawMountains(fctx, x, y, s, stroke, fill);
-      else if (kind === 1) drawRuinsTower(fctx, x, y, s, stroke, fill);
-      else if (kind === 2) drawCompassRose(fctx, x, y, s * 0.85, stroke, accent);
-      else if (kind === 3) drawDragonSerpent(fctx, x, y, s * 0.95, stroke, fill);
+      fctx.save();
+      fctx.globalAlpha = themeName === "light" ? 1 : alpha;
+      const kind = region.silhouetteType;
+      if (kind === "lightning") drawLightning(fctx, x, y, s * 0.9, stroke, fill);
+      else if (kind === "flame") drawFlame(fctx, x, y, s * 0.85, stroke, fill);
+      else if (kind === "wave") drawWave(fctx, x, y, s * 0.95, stroke);
+      else if (kind === "forest") drawForest(fctx, x, y, s * 0.9, stroke, fill);
+      else if (kind === "pyramid") drawPyramid(fctx, x, y, s * 0.88, stroke, fill);
+      else if (kind === "crystal") drawCrystal(fctx, x, y, s * 0.85, stroke, fill);
+      else if (kind === "portal") drawPortal(fctx, x, y, s * 0.88, stroke);
+      else if (kind === "mountain") drawMountains(fctx, x, y, s, stroke, fill);
+      else if (kind === "tower") drawRuinsTower(fctx, x, y, s, stroke, fill);
+      else if (kind === "compass") drawCompassRose(fctx, x, y, s * 0.85, stroke, accent);
+      else if (kind === "dragon") drawDragonSerpent(fctx, x, y, s * 0.95, stroke, fill);
       else drawFloatingIsland(fctx, x, y, s * 0.85, stroke, fill);
+      fctx.restore();
     }
   }
 }
