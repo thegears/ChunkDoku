@@ -300,31 +300,49 @@
     </div>
   </div>
 
-  <!-- Game Over Modal (z-index: 70) -->
+  <!-- Game Over / Run Summary Report Modal (z-index: 70) -->
   <div id="gameover-modal" class="modal-backdrop modal-end" role="dialog" aria-modal="true" aria-labelledby="gameover-title" hidden>
-    <div class="modal-card end-card">
+    <div class="modal-card end-card tactical-panel">
       <div class="end-badge end-badge-loss" aria-hidden="true">✕</div>
       <span id="go-record-pill" class="record-pill" hidden>★ YENİ REKOR!</span>
-      <h2 id="gameover-title" class="end-title">Sefer Sona Erdi</h2>
-      <p class="modal-subtitle">Canların tükendi, ancak keşiflerin kalıcı.</p>
+      <h2 id="gameover-title" class="end-title">Keşif Raporu</h2>
+      <p class="modal-subtitle">Canların tükendi; kalıcı Öz ve keşiflerin korundu.</p>
+
       <div class="summary-grid summary-grid-4">
         <div class="summary-item">
-          <span class="summary-label">Harita</span>
-          <span id="go-chunks" class="summary-value">1</span>
+          <span class="summary-label">Çözülen Board</span>
+          <span id="go-solved" class="summary-value">0 Board</span>
         </div>
         <div class="summary-item">
-          <span class="summary-label">Keşif</span>
-          <span id="go-regions" class="summary-value">1/36</span>
+          <span class="summary-label">Kazanılan Öz</span>
+          <span id="go-meta" class="summary-value summary-gold">+0 Öz</span>
         </div>
         <div class="summary-item">
-          <span class="summary-label">Uzaklık</span>
+          <span class="summary-label">En Uzak Mesafe</span>
           <span id="go-dist" class="summary-value">0</span>
         </div>
         <div class="summary-item">
-          <span class="summary-label">Skor</span>
-          <span id="go-score" class="summary-value">0</span>
+          <span class="summary-label">En Yüksek Kombo</span>
+          <span id="go-combo" class="summary-value">×0</span>
         </div>
       </div>
+
+      <div class="report-section">
+        <div class="report-head">
+          <span class="report-title">Bu Run'da Keşfedilen Bölgeler</span>
+          <span id="go-regions-count" class="report-count">0 Bölge</span>
+        </div>
+        <div id="go-regions-list" class="report-chips"></div>
+      </div>
+
+      <div class="report-section">
+        <div class="report-head">
+          <span class="report-title">Kullanılan Yadigarlar</span>
+          <span id="go-relics-count" class="report-count">0/3</span>
+        </div>
+        <div id="go-relics-list" class="report-relics"></div>
+      </div>
+
       <div class="modal-menu">
         <button id="btn-gameover-restart" class="menu-btn menu-btn-primary" type="button">Yeni Sefer Başlat</button>
         <button id="btn-gameover-home" class="menu-btn" type="button">Ana Menüye Dön</button>

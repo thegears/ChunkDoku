@@ -66,10 +66,14 @@ export function createModalController({
   const pauseStatsEl = document.getElementById("pause-stats");
   const pauseDevSlot = document.getElementById("pause-dev-slot");
 
-  const goChunks = document.getElementById("go-chunks");
-  const goRegions = document.getElementById("go-regions");
+  const goSolved = document.getElementById("go-solved");
+  const goMeta = document.getElementById("go-meta");
   const goDist = document.getElementById("go-dist");
-  const goScore = document.getElementById("go-score");
+  const goCombo = document.getElementById("go-combo");
+  const goRegionsCount = document.getElementById("go-regions-count");
+  const goRegionsList = document.getElementById("go-regions-list");
+  const goRelicsCount = document.getElementById("go-relics-count");
+  const goRelicsList = document.getElementById("go-relics-list");
   const goRecordPill = document.getElementById("go-record-pill");
 
   const themeButtons = document.querySelectorAll("[data-theme-option]");
@@ -400,11 +404,53 @@ export function createModalController({
     activeSubModal = null;
     activeChoiceModal = false;
     activeEndModal = "gameover";
-    goChunks.textContent = String(game.state.chunks.size);
-    goRegions.textContent = `${(game.state.flags.discoveredRegions || []).length}/${REGIONS.length}`;
+
+    const { solvedChunks, chunkCount } = game.getStats();
+    goSolved.textContent = `${solvedChunks}/${chunkCount} Board`;
+    goMeta.textContent = `+${game.state.runMetaEarned || 0} Öz`;
     goDist.textContent = String(game.state.maxDist || 0);
-    goScore.textContent = String(game.state.energy || 0);
+    goCombo.textContent = `×${game.state.maxCombo || 0}`;
     goRecordPill.hidden = !game.state.runNewRecord;
+
+    const runRegions = game.state.runDiscoveredRegions || [];
+    goRegionsCount.textContent = `${runRegions.length} Bölge`;
+    goRegionsList.innerHTML = "";
+    if (runRegions.length === 0) {
+      const empty = document.createElement("span");
+      empty.className = "report-empty";
+      empty.textContent = "Bu seferde yeni bölge keşfedilmedi.";
+      goRegionsList.appendChild(empty);
+    } else {
+      for (const id of runRegions) {
+        const reg = getRegionById(id);
+        const chip = document.createElement("span");
+        chip.className = "report-chip";
+        chip.style.setProperty("--biome-color", reg.accentColor);
+        chip.textContent = `${reg.icon} ${reg.name}`;
+        goRegionsList.appendChild(chip);
+      }
+    }
+
+    const relics = game.state.relics || [];
+    goRelicsCount.textContent = `${relics.length}/3`;
+    goRelicsList.innerHTML = "";
+    if (relics.length === 0) {
+      const empty = document.createElement("span");
+      empty.className = "report-empty";
+      empty.textContent = "Bu seferde yadigar toplanmadı.";
+      goRelicsList.appendChild(empty);
+    } else {
+      for (const rid of relics) {
+        const relic = getRelicById(rid);
+        if (!relic) continue;
+        const rarity = getRarityInfo(relic.rarity);
+        const chip = document.createElement("span");
+        chip.className = `report-relic-chip rarity-${rarity.id}`;
+        chip.textContent = `${relic.icon} ${relic.name}`;
+        goRelicsList.appendChild(chip);
+      }
+    }
+
     syncBodyVisibility();
     pulseTransition();
   }

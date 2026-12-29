@@ -53,6 +53,8 @@ export function createGameState() {
     maxCombo: 0,
     maxDist: 0,
     runNewRecord: false,
+    runMetaEarned: 0,
+    runDiscoveredRegions: [],
     relics: [], // equipped relic IDs (max 3)
     shieldReady: false,
     gameOver: false,
@@ -258,7 +260,13 @@ export function createGameState() {
     let flagsDirty = false;
     if (!state.flags.discoveredRegions.includes(region.id)) {
       state.flags.discoveredRegions.push(region.id);
-      if (region.rewardMeta > 0) state.flags.metaCurrency += region.rewardMeta;
+      if (!state.runDiscoveredRegions.includes(region.id)) {
+        state.runDiscoveredRegions.push(region.id);
+      }
+      if (region.rewardMeta > 0) {
+        state.flags.metaCurrency += region.rewardMeta;
+        state.runMetaEarned += region.rewardMeta;
+      }
       discoveredRegion = region;
       flagsDirty = true;
     }
@@ -470,6 +478,7 @@ export function createGameState() {
     let flagsDirty = false;
     if (metaEarned > 0) {
       state.flags.metaCurrency += metaEarned;
+      state.runMetaEarned += metaEarned;
       flagsDirty = true;
     }
     if (state.energy > state.flags.bestScore) {
@@ -542,6 +551,8 @@ export function createGameState() {
     state.maxCombo = 0;
     state.maxDist = 0;
     state.runNewRecord = false;
+    state.runMetaEarned = 0;
+    state.runDiscoveredRegions = [];
     state.relics = [];
     state.shieldReady = metaBonuses.startsWithShield;
     state.gameOver = false;
@@ -618,6 +629,10 @@ export function createGameState() {
       state.maxCombo = Number.isFinite(saved.maxCombo) ? saved.maxCombo : 0;
       state.maxDist = Number.isFinite(saved.maxDist) ? saved.maxDist : 0;
       state.runNewRecord = Boolean(saved.runNewRecord);
+      state.runMetaEarned = Number.isFinite(saved.runMetaEarned) ? saved.runMetaEarned : 0;
+      state.runDiscoveredRegions = Array.isArray(saved.runDiscoveredRegions)
+        ? saved.runDiscoveredRegions
+        : [];
       state.relics = Array.isArray(saved.relics)
         ? saved.relics.filter((id) => RELIC_BY_ID[id]).slice(0, MAX_RELIC_SLOTS)
         : [];

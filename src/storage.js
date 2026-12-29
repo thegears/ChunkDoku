@@ -72,6 +72,10 @@ export function saveGameState(state) {
     maxCombo: state.maxCombo,
     maxDist: state.maxDist || 0,
     runNewRecord: Boolean(state.runNewRecord),
+    runMetaEarned: state.runMetaEarned || 0,
+    runDiscoveredRegions: Array.isArray(state.runDiscoveredRegions)
+      ? state.runDiscoveredRegions
+      : [],
     relics: Array.isArray(state.relics) ? state.relics.slice(0, 3) : [],
     shieldReady: Boolean(state.shieldReady),
     gameOver: Boolean(state.gameOver),
