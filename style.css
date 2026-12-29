@@ -701,6 +701,21 @@ body.is-transitioning {
   font-weight: 700;
 }
 
+.pwa-install-btn {
+  width: 100%;
+  min-height: 44px;
+  border-radius: 12px;
+  border: 1px solid rgba(56, 189, 248, 0.55);
+  background: rgba(56, 189, 248, 0.12);
+  color: #7dd3fc;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.pwa-install-btn[hidden] {
+  display: none;
+}
+
 .stats-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;

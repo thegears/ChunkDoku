@@ -154,6 +154,9 @@ const DICT = {
     "toast.dailySoon": "Günlük Bulmaca yakında eklenecek!",
     "toast.freeSoon": "Serbest Keşif modu yakında eklenecek!",
     "toast.metaBought": "{icon} {name} Sv.{level} açıldı!",
+    "pwa.install": "Uygulamayı Yükle",
+    "pwa.installed": "ChunkDoku ana ekrana eklendi!",
+    "pwa.iosHint": "Yüklemek için: Paylaş → Ana Ekrana Ekle",
   },
   en: {
     "home.tagline": "Endless Sudoku Discovery Atlas",
@@ -310,6 +313,9 @@ const DICT = {
     "toast.dailySoon": "Daily Puzzle coming soon!",
     "toast.freeSoon": "Free Explore mode coming soon!",
     "toast.metaBought": "{icon} {name} Lv.{level} unlocked!",
+    "pwa.install": "Install App",
+    "pwa.installed": "ChunkDoku added to your home screen!",
+    "pwa.iosHint": "To install: Share → Add to Home Screen",
   },
 };
 

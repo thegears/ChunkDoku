@@ -29,6 +29,7 @@
   - `src/regions.js` — Nadirliğe göre merkezden uzaklaşan **50** benzersiz keşif bölgesi (`common`/`rare`/`epic`/`legendary`) ve deterministik Voronoi haritalayıcısı.
   - `src/i18n.js` — Anlık `TR | EN` dil değiştirici ve statik DOM çeviri sözlüğü.
   - `src/audio.js` — Web Audio API tabanlı sıfır-bağımlılıklı SFX sentezleyici ve `navigator.vibrate` haptik geri bildirim modülü.
+  - `src/pwa.js` — Service Worker kaydı (`sw.js`), `beforeinstallprompt` kurulum yönetimi, standalone algılama ve iOS Safari yönlendirmesi.
 - **Tek gerçek kaynak (Single Source of Truth):** Global hücre anahtarı `"gx,gy"` (`gx = cx*6 + col`, `gy = cy*6 + row`). Ortak 3x3 köşeler iki chunk tarafından da aynı hücreden okunur/yazılır.
 - **Modülerlik yaklaşımı:** Sabit satır sınırı yok. Her dosya tek ve net bir sorumluluğa sahip olmalı; bağlam/hafıza verimliliği için bir dosya birden fazla ilgisiz sorumluluk üstlendiğinde mantıklı alt modüllere böl (örn. `src/storage.js`).
 - **Küçük adımlar:** Özellik eklerken sadece ilgili dosyayı düzenle, çalışan diğer modülleri baştan yazma.
@@ -71,4 +72,5 @@
 - **2026-12-29 (`757447c`):** Genişleme mantığı **Board Başına 1 Genişleme Hakkı (Frontier Selection, `canExpand`)** yapısına çevrildi (`src/state.js`, `src/storage.js`, `src/renderer.js`, `src/main.js`): kalıcı `hasExpandedFrom` kilidi kaldırıldı; `canExpand === true` iken şimdiye kadar çözülmüş tüm chunk'ların boş `+` komşuları açılır, bir yeni chunk seçildiğinde `canExpand = false` olup diğerleri geçici olarak kilitlenir (`chunkdoku_save_v1` içinde saklanır).
 - **2026-12-29 (`b126dc8`):** Öğretici (**Nasıl Oynanır**) modalı `TR | EN` uyumlu **5 adımlı görsel stepper** haline getirildi (`src/i18n.js`, `src/modals.js`, `index.html`, `style.css`).
 - **2026-12-29 (`568d794`):** Tam `TR | EN` i18n denetimi ve uçtan uca test/debug tamamlandı (`src/i18n.js`, `index.html`, `src/modals.js`, `src/main.js`).
-- **2026-12-29:** **Bölge Atlası** ve **Yadigar Kodeksi** modalları taktiksel **Codex** tasarımına geçirildi (`index.html`, `style.css`, `src/modals.js`, `src/i18n.js`): köşe vidaları (rivets), çapraz şeritli ayraç, `44×44px` kapatma butonu, yatay kaydırılabilir nadirlik filtre sekmeleri (`Tümü / Sıradan / Nadir / Epik / Efsanevi`), koyu silüet ikonlu keşfedilmemiş kartlar ve `TR | EN` tam uyumu.
+- **2026-12-29 (`c3c83d1`):** **Bölge Atlası** ve **Yadigar Kodeksi** modalları taktiksel **Codex** tasarımına geçirildi (`index.html`, `style.css`, `src/modals.js`, `src/i18n.js`).
+- **2026-12-29:** Tam özellikli **PWA** desteği eklendi (`icons/*`, `manifest.webmanifest`, `sw.js`, `src/pwa.js`): vektörden üretilmiş 5 ikon (`svg`, `192`, `512`, `maskable-512`, `apple-touch-icon`), Network-First uygulama kabuğu + Cache-First ikon önbelleği, eski cache temizleme, iOS meta etiketleri ve Ana Menüde `TR | EN` uyumlu **Uygulamayı Yükle** butonu.

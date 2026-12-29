@@ -5,6 +5,7 @@ import { mountDevSection } from "./devTools.js";
 import { applyDomTranslations, t } from "./i18n.js";
 import { attachInput } from "./input.js";
 import { createModalController } from "./modals.js";
+import { initPwa } from "./pwa.js";
 import { getRarityInfo, getRelicById } from "./relics.js";
 import { REGIONS } from "./regions.js";
 import { createRenderer } from "./renderer.js";
@@ -313,6 +314,13 @@ applyTheme(game.getActiveTheme());
 renderer.resize();
 camera.centerOnChunk(0, 0, true);
 refresh();
+
+// Initialize PWA service worker registration and install button
+initPwa({
+  installBtn: document.getElementById("btn-pwa-install"),
+  getLang: lang,
+  onToast: showToast,
+});
 
 // Lightweight 1s expedition timer (paused when any modal is open)
 setInterval(() => {
