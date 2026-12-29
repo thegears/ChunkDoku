@@ -58,6 +58,7 @@ export function saveGameState(state) {
     tier: c.tier || "standard",
     isBoss: Boolean(c.isBoss),
     solved: Boolean(c.solved),
+    hasExpandedFrom: Boolean(c.hasExpandedFrom),
     solvedAt: c.solvedAt || 0,
   }));
 

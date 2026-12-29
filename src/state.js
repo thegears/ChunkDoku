@@ -245,7 +245,25 @@ export function createGameState() {
       }
     }
 
-    const chunk = { cx, cy, index: nextIndex, tier, isBoss, solved: false, solvedAt: 0 };
+    const chunk = {
+      cx,
+      cy,
+      index: nextIndex,
+      tier,
+      isBoss,
+      solved: false,
+      hasExpandedFrom: false,
+      solvedAt: 0,
+    };
+
+    // Single-path commit: expanding into (cx, cy) seals all other exits from its adjacent parent chunk(s)
+    if (nextIndex > 1) {
+      for (const [dx, dy] of NEIGHBOR_DIRS) {
+        const parent = state.chunks.get(chunkKey(cx - dx, cy - dy));
+        if (parent) parent.hasExpandedFrom = true;
+      }
+    }
+
     state.chunks.set(cKey, chunk);
     state.lastActiveChunk = { cx, cy };
 
@@ -313,19 +331,51 @@ export function createGameState() {
         const nKey = chunkKey(ncx, ncy);
         if (state.chunks.has(nKey)) continue;
 
+        const sealedByCommit = Boolean(chunk.hasExpandedFrom);
         const cornerSolved = isCornerBridgeSolved(chunk, dx, dy);
-        const unlocked = chunk.solved || cornerSolved || state.devPreviewGhosts;
+        const unlocked =
+          !sealedByCommit && (chunk.solved || cornerSolved || state.devPreviewGhosts);
         const tier = getSlotTier(ncx, ncy, state.chunks.size + 1);
         const prev = slots.get(nKey);
         if (!prev) {
-          slots.set(nKey, { cx: ncx, cy: ncy, key: nKey, unlocked, cornerSolved, tier });
+          slots.set(nKey, {
+            cx: ncx,
+            cy: ncy,
+            key: nKey,
+            unlocked,
+            cornerSolved,
+            sealedByCommit,
+            tier,
+          });
         } else if (unlocked && !prev.unlocked) {
           prev.unlocked = true;
+          prev.sealedByCommit = false;
           prev.cornerSolved = prev.cornerSolved || cornerSolved;
         }
       }
     }
-    return Array.from(slots.values());
+
+    // Dead-end failsafe: if every chunk with empty neighbors is sealed, re-open the most recent solved border
+    const allSlots = Array.from(slots.values());
+    const hasAnyUnlocked = allSlots.some((s) => s.unlocked);
+    const hasAnyUnsolvedChunk = Array.from(state.chunks.values()).some((c) => !c.solved);
+    if (!hasAnyUnlocked && !hasAnyUnsolvedChunk && allSlots.length > 0) {
+      const sorted = Array.from(state.chunks.values()).sort((a, b) => (b.index || 0) - (a.index || 0));
+      for (const chunk of sorted) {
+        const candidates = allSlots.filter(
+          (s) => Math.abs(s.cx - chunk.cx) === 1 && Math.abs(s.cy - chunk.cy) === 1
+        );
+        if (candidates.length > 0) {
+          for (const s of candidates) {
+            s.unlocked = true;
+            s.sealedByCommit = false;
+          }
+          break;
+        }
+      }
+    }
+
+    return allSlots;
   }
 
   function getUnlockedSlots() {
@@ -612,6 +662,7 @@ export function createGameState() {
           tier: c.tier || "standard",
           isBoss: Boolean(c.isBoss),
           solved: Boolean(c.solved),
+          hasExpandedFrom: Boolean(c.hasExpandedFrom),
           solvedAt: c.solvedAt || 0,
         });
       }

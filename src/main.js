@@ -310,7 +310,12 @@ inputController = attachInput(canvas, camera, game, {
   onRequestRender: requestRender,
   onNumberInput: handleNumberInput,
   onExpandSlot: handleExpandSlot,
-  onLockedSlotTap: () => showToast("Önce ortak 3×3 köşeyi çöz!"),
+  onLockedSlotTap: (slot) =>
+    showToast(
+      slot?.sealedByCommit
+        ? "Bu parçadan rota seçildi; başka yöne dönülemez."
+        : "Önce ortak 3×3 köşeyi çöz!"
+    ),
   onUndo: handleUndo,
   onToggleNotes: handleToggleNotes,
   onCenter: handleCenter,

@@ -152,6 +152,10 @@ export function createRenderer(canvas, camera, game) {
       ctx.shadowBlur = isHovered ? 26 : 16;
       ctx.fillStyle = isHovered ? tierCfg.ghostBgHover : tierCfg.ghostBg;
       ctx.strokeStyle = tierCfg.border;
+    } else if (slot.sealedByCommit) {
+      ctx.globalAlpha = 0.42;
+      ctx.fillStyle = colors.lockedBg;
+      ctx.strokeStyle = colors.lockedBorder;
     } else {
       ctx.fillStyle = colors.lockedBg;
       ctx.strokeStyle = colors.lockedBorder;
