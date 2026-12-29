@@ -1,6 +1,6 @@
 import { TRANSITION_FAILSAFE_MS } from "./constants.js";
 import { META_UPGRADES, getUpgradeCost } from "./meta.js";
-import { REGIONS, getRegionAtChunk, getRegionById } from "./regions.js";
+import { REGION_RARITIES, REGIONS, getRegionAtChunk, getRegionById } from "./regions.js";
 import { RELICS, getRarityInfo, getRelicById, pickRelicChoices } from "./relics.js";
 
 const TUTORIAL_STEPS = [
@@ -138,7 +138,7 @@ export function createModalController({
 
   function syncHomeUI() {
     const flags = game.state.flags;
-    const found = flags.discoveredRegions || ["origin_haven"];
+    const found = flags.discoveredRegions || ["meadow_origin"];
     const lastRegion = getRegionById(found[found.length - 1]);
     const active = game.getActiveChunk();
     const activeRegion = getRegionAtChunk(active.cx, active.cy);
@@ -203,19 +203,33 @@ export function createModalController({
     const discovered = new Set(game.state.flags.discoveredRegions || []);
     atlasProgressEl.textContent = `${discovered.size}/${REGIONS.length}`;
     atlasGridEl.innerHTML = "";
-    for (const region of REGIONS) {
-      const isFound = discovered.has(region.id);
-      const item = document.createElement("div");
-      item.className = `atlas-item ${isFound ? "is-discovered" : "is-hidden"}`;
-      if (isFound) item.style.setProperty("--biome-color", region.accentColor);
-      item.innerHTML = `
-        <div class="atlas-item-head">
-          <span class="atlas-item-icon" aria-hidden="true">${isFound ? region.icon : "◌"}</span>
-          <span class="atlas-item-name">${isFound ? region.name : "???"}</span>
-        </div>
-        <span class="atlas-item-desc">${isFound ? region.desc : "Bu bölge henüz sislerin ardında."}</span>
-      `;
-      atlasGridEl.appendChild(item);
+
+    const order = ["common", "rare", "epic", "legendary"];
+    for (const rarityId of order) {
+      const rarity = REGION_RARITIES[rarityId];
+      const groupRegions = REGIONS.filter((r) => r.rarity === rarityId);
+      const foundCount = groupRegions.filter((r) => discovered.has(r.id)).length;
+
+      const header = document.createElement("div");
+      header.className = "atlas-group-head";
+      header.style.setProperty("--rarity-color", rarity.color);
+      header.innerHTML = `<span>${rarity.label}</span><span>${foundCount}/${groupRegions.length}</span>`;
+      atlasGridEl.appendChild(header);
+
+      for (const region of groupRegions) {
+        const isFound = discovered.has(region.id);
+        const item = document.createElement("div");
+        item.className = `atlas-item ${isFound ? "is-discovered" : "is-hidden"}`;
+        if (isFound) item.style.setProperty("--biome-color", region.accentColor);
+        item.innerHTML = `
+          <div class="atlas-item-head">
+            <span class="atlas-item-icon" aria-hidden="true">${isFound ? region.icon : "◌"}</span>
+            <span class="atlas-item-name">${isFound ? region.name : "???"}</span>
+          </div>
+          <span class="atlas-item-desc">${isFound ? region.desc : `Min. mesafe ${region.minDist}`}</span>
+        `;
+        atlasGridEl.appendChild(item);
+      }
     }
   }
 

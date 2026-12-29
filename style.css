@@ -835,6 +835,20 @@ body.is-transitioning {
   gap: 8px;
 }
 
+.atlas-group-head {
+  grid-column: 1 / -1;
+  margin-top: 6px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--rarity-color, var(--border));
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--rarity-color, var(--text-muted));
+}
+
 .atlas-item {
   padding: 10px;
   border-radius: 12px;

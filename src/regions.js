@@ -1,45 +1,119 @@
 import { CELL_SIZE, STEP } from "./constants.js";
 
-const MACRO_CELL_CHUNKS = 5; // Each Voronoi biome region spans ~5 chunk-steps across
+const MACRO_CELL_CHUNKS = 4; // Each Voronoi biome spans ~4 chunk-steps across
 
-export const REGIONS = [
-  { id: "origin_haven", name: "Merkez Limanı", icon: "⚓", cloudRgb: [30, 44, 66], accentColor: "#38bdf8", silhouetteType: "compass", minDist: 0, rewardMeta: 0, desc: "Tüm keşif yollarının kesiştiği güvenli başlangıç sığınağı." },
-  { id: "zeus_peak", name: "Zeus Zirvesi", icon: "⚡", cloudRgb: [28, 72, 138], accentColor: "#60a5fa", silhouetteType: "lightning", minDist: 1, rewardMeta: 25, desc: "Elektrik yüklü bulutların arasında yükselen antik sütunlar." },
-  { id: "hades_pit", name: "Hades Çukuru", icon: "🔥", cloudRgb: [92, 22, 34], accentColor: "#f43f5e", silhouetteType: "flame", minDist: 1, rewardMeta: 30, desc: "Kül ve korların yükseldiği yeraltı geçidi." },
-  { id: "poseidon_abyss", name: "Poseidon Uçurumu", icon: "🌊", cloudRgb: [14, 78, 98], accentColor: "#2dd4bf", silhouetteType: "wave", minDist: 1, rewardMeta: 25, desc: "Turkuaz derinliklerden yükselen kadim dalga mühürleri." },
-  { id: "emerald_forest", name: "Zümrüt Orman", icon: "🌲", cloudRgb: [18, 72, 54], accentColor: "#34d399", silhouetteType: "forest", minDist: 1, rewardMeta: 20, desc: "Zümrüt sislerle örtülü asırlık ulu ağaçlar." },
-  { id: "frost_throne", name: "Buzul Tahtı", icon: "❄", cloudRgb: [44, 76, 112], accentColor: "#93c5fd", silhouetteType: "crystal", minDist: 2, rewardMeta: 25, desc: "Zamanı donmuş kristal dağların sessiz tacı." },
-  { id: "crimson_desert", name: "Kızıl Çöl", icon: "🏜", cloudRgb: [108, 56, 30], accentColor: "#fb923c", silhouetteType: "pyramid", minDist: 1, rewardMeta: 20, desc: "Kızıl kum fırtınalarının gizlediği eski dikilitaşlar." },
-  { id: "star_gate", name: "Yıldız Geçidi", icon: "✦", cloudRgb: [54, 34, 108], accentColor: "#c084fc", silhouetteType: "portal", minDist: 2, rewardMeta: 35, desc: "Kozmik enerjinin büküldüğü kadim yıldız kemeri." },
-  { id: "obsidian_tower", name: "Obsidyen Kule", icon: "🗼", cloudRgb: [38, 32, 54], accentColor: "#a78bfa", silhouetteType: "tower", minDist: 2, rewardMeta: 30, desc: "Volkanik camdan yontulmuş gözcü hisarı." },
-  { id: "storm_valley", name: "Fırtına Vadisi", icon: "🌩", cloudRgb: [32, 58, 96], accentColor: "#38bdf8", silhouetteType: "lightning", minDist: 2, rewardMeta: 25, desc: "Hiç dinmeyen şimşeklerin aydınlattığı derin kanyon." },
-  { id: "moon_temple", name: "Ay Tapınağı", icon: "☾", cloudRgb: [48, 42, 92], accentColor: "#c4b5fd", silhouetteType: "tower", minDist: 2, rewardMeta: 30, desc: "Gümüş ışığın mermer sütunlarda dans ettiği mabet." },
-  { id: "dragon_lair", name: "Ejderha Yuvası", icon: "🐉", cloudRgb: [96, 30, 26], accentColor: "#f97316", silhouetteType: "dragon", minDist: 2, rewardMeta: 40, desc: "Alevli kanatların gölgesindeki kayalık krater." },
-  { id: "sun_pyramid", name: "Güneş Piramidi", icon: "△", cloudRgb: [112, 82, 24], accentColor: "#fbbf24", silhouetteType: "pyramid", minDist: 1, rewardMeta: 25, desc: "Altın ışınları toplayan devasa basamaklı piramit." },
-  { id: "ash_peaks", name: "Kül Dağları", icon: "⛰", cloudRgb: [72, 42, 42], accentColor: "#fb7185", silhouetteType: "mountain", minDist: 2, rewardMeta: 25, desc: "Gri kül örtüsünün altındaki sıcak zirveler." },
-  { id: "coral_reef", name: "Mercan Resifi", icon: "🐚", cloudRgb: [22, 86, 88], accentColor: "#5eead4", silhouetteType: "wave", minDist: 1, rewardMeta: 20, desc: "Işıltılı suların altındaki batık geçitler." },
-  { id: "rune_cavern", name: "Rün Mağarası", icon: "◈", cloudRgb: [44, 52, 86], accentColor: "#818cf8", silhouetteType: "crystal", minDist: 1, rewardMeta: 25, desc: "Duvarlarında eski sayısal rünler parlayan mağara." },
-  { id: "golden_oasis", name: "Altın Vaha", icon: "🌴", cloudRgb: [92, 76, 32], accentColor: "#facc15", silhouetteType: "forest", minDist: 1, rewardMeta: 20, desc: "Uçsuz bucaksız çölün ortasındaki bereketli durak." },
-  { id: "mist_marsh", name: "Sis Bataklığı", icon: "🌫", cloudRgb: [36, 62, 58], accentColor: "#6ee7b7", silhouetteType: "forest", minDist: 1, rewardMeta: 20, desc: "Yolcuları şaşırtan yoğun yeşil pus denizi." },
-  { id: "sky_bridge", name: "Gökyüzü Köprüsü", icon: "☁", cloudRgb: [44, 68, 102], accentColor: "#7dd3fc", silhouetteType: "island", minDist: 2, rewardMeta: 30, desc: "Bulutların üzerinde asılı kalan taş köprüler." },
-  { id: "crystal_basin", name: "Kristal Çukur", icon: "💎", cloudRgb: [34, 62, 108], accentColor: "#38bdf8", silhouetteType: "crystal", minDist: 2, rewardMeta: 30, desc: "Yankılanan ışık prizmalarıyla dolu krater." },
-  { id: "iron_citadel", name: "Demir Kale", icon: "🛡", cloudRgb: [48, 56, 68], accentColor: "#94a3b8", silhouetteType: "tower", minDist: 2, rewardMeta: 25, desc: "Aşılmaz burçları olan eski savunma kalesi." },
-  { id: "aurora_reach", name: "Kuzey Işıkları", icon: "✧", cloudRgb: [22, 74, 88], accentColor: "#34d399", silhouetteType: "portal", minDist: 3, rewardMeta: 35, desc: "Yeşil ve cyan ışık perdelerinin örttüğü ufuk." },
-  { id: "chrono_wheel", name: "Zaman Çarkı", icon: "⌛", cloudRgb: [78, 56, 92], accentColor: "#e879f9", silhouetteType: "compass", minDist: 3, rewardMeta: 40, desc: "Kayıp çağların tik taklarıyla dönen devasa düzenek." },
-  { id: "dark_gorge", name: "Karanlık Boğaz", icon: "⟁", cloudRgb: [28, 28, 44], accentColor: "#818cf8", silhouetteType: "mountain", minDist: 2, rewardMeta: 25, desc: "Güneşin hiç değmediği dar yarık." },
-  { id: "jade_valley", name: "Yeşim Vadi", icon: "🍃", cloudRgb: [22, 82, 62], accentColor: "#4ade80", silhouetteType: "mountain", minDist: 1, rewardMeta: 20, desc: "Yeşim taşından tapınakların gizlendiği vadi." },
-  { id: "meteor_crater", name: "Göktaşı Krateri", icon: "☄", cloudRgb: [86, 44, 58], accentColor: "#fb7185", silhouetteType: "portal", minDist: 3, rewardMeta: 35, desc: "Yıldızlardan düşen taşın açtığı parlayan çukur." },
-  { id: "marble_acropolis", name: "Mermer Akropolis", icon: "🏛", cloudRgb: [58, 72, 92], accentColor: "#e2e8f0", silhouetteType: "tower", minDist: 2, rewardMeta: 30, desc: "Bilginlerin sayıları taşlara kazıdığı tepe." },
-  { id: "crimson_woods", name: "Kızıl Orman", icon: "🍁", cloudRgb: [92, 38, 34], accentColor: "#f87171", silhouetteType: "forest", minDist: 2, rewardMeta: 25, desc: "Kırmızı yaprakların rüzgârda savrulduğu koru." },
-  { id: "ice_cathedral", name: "Buz Katedrali", icon: "❖", cloudRgb: [36, 70, 118], accentColor: "#67e8f9", silhouetteType: "crystal", minDist: 3, rewardMeta: 35, desc: "Kuzey fırtınasının oyduğu dev buz kemerleri." },
-  { id: "ancient_library", name: "Eski Kütüphane", icon: "📜", cloudRgb: [78, 62, 42], accentColor: "#fbbf24", silhouetteType: "tower", minDist: 2, rewardMeta: 30, desc: "Unutulmuş haritaların saklandığı sessiz salon." },
-  { id: "amethyst_spire", name: "Ametist Zirve", icon: "🔮", cloudRgb: [76, 36, 108], accentColor: "#d8b4fe", silhouetteType: "mountain", minDist: 2, rewardMeta: 30, desc: "Mor kristallerle taçlanmış yüksek kaya iğnesi." },
-  { id: "copper_mine", name: "Bakır Madeni", icon: "⚒", cloudRgb: [96, 54, 36], accentColor: "#f59e0b", silhouetteType: "mountain", minDist: 1, rewardMeta: 20, desc: "Derin tünellerin yankılandığı kızıl maden." },
-  { id: "wind_pass", name: "Rüzgâr Geçidi", icon: "🌀", cloudRgb: [40, 74, 86], accentColor: "#7dd3fc", silhouetteType: "island", minDist: 2, rewardMeta: 25, desc: "Yüksek bulut akıntılarının geçtiği uçurum." },
-  { id: "shadow_sanctum", name: "Gölge Sığınağı", icon: "☾", cloudRgb: [32, 26, 48], accentColor: "#a855f7", silhouetteType: "flame", minDist: 3, rewardMeta: 40, desc: "Gizemli muhafızların beklediği sessiz alan." },
-  { id: "sapphire_lake", name: "Safir Göl", icon: "💧", cloudRgb: [22, 62, 112], accentColor: "#60a5fa", silhouetteType: "wave", minDist: 2, rewardMeta: 25, desc: "Ayna gibi durgun, derin mavi sular." },
-  { id: "endless_dune", name: "Sonsuz Kumul", icon: "〰", cloudRgb: [104, 72, 34], accentColor: "#fcd34d", silhouetteType: "pyramid", minDist: 3, rewardMeta: 35, desc: "Ufkun ötesine uzanan altın kum dalgaları." },
+export const REGION_RARITIES = {
+  common: { id: "common", label: "Sıradan", color: "#94a3b8", rewardMeta: 15 },
+  rare: { id: "rare", label: "Nadir", color: "#38bdf8", rewardMeta: 25 },
+  epic: { id: "epic", label: "Epik", color: "#c084fc", rewardMeta: 40 },
+  legendary: { id: "legendary", label: "Efsanevi", color: "#fbbf24", rewardMeta: 65 },
+};
+
+const SILHOUETTE_ICONS = {
+  compass: "🧭",
+  tree: "🌲",
+  mountain: "⛰",
+  dune: "〰",
+  wave: "🌊",
+  crater: "☄",
+  cloud: "☁",
+  lightning: "⚡",
+  pyramid: "△",
+  crystal: "💎",
+  trident: "🔱",
+  moon: "☾",
+  tower: "🗼",
+  gate: "⛩",
+  flame: "🔥",
+  dragon: "🐉",
+  wing: "🪽",
+  spiral: "🌀",
+  portal: "✦",
+  sun: "☀",
+};
+
+function hexToRgb(hex) {
+  const clean = String(hex || "#1e293b").replace("#", "");
+  const num = parseInt(clean, 16);
+  return [(num >> 16) & 255, (num >> 8) & 255, num & 255];
+}
+
+const RAW_REGIONS = [
+  // Common (minDist: 0–3)
+  ["meadow_origin", "Başlangıç Çayırı", "common", 0, "#2b3a4a", "#64b5f6", "compass"],
+  ["moss_grove", "Yosun Korusu", "common", 1, "#1f3b36", "#4db6ac", "tree"],
+  ["mist_valley", "Sis Vadisi", "common", 1, "#2c3742", "#90a4ae", "mountain"],
+  ["slate_ridge", "Arduvaz Sırtı", "common", 1, "#29313d", "#78909c", "mountain"],
+  ["amber_steppe", "Kehribar Bozkırı", "common", 2, "#3d3221", "#ffb74d", "dune"],
+  ["pine_hollow", "Çam Çukuru", "common", 2, "#1e332b", "#66bb6a", "tree"],
+  ["quiet_marsh", "Sessiz Sazlık", "common", 2, "#253835", "#80cbc4", "wave"],
+  ["pebble_coast", "Çakıl Kıyısı", "common", 2, "#213747", "#4fc3f7", "wave"],
+  ["ash_plains", "Kül Ovası", "common", 3, "#332f2e", "#a1887f", "crater"],
+  ["copper_hills", "Bakır Tepeleri", "common", 3, "#3b2a22", "#d4885a", "mountain"],
+  ["cloud_terrace", "Bulut Sekisi", "common", 3, "#2e3b4e", "#b0bec5", "cloud"],
+  ["silver_brook", "Gümüş Dere", "common", 3, "#223645", "#81d4fa", "wave"],
+
+  // Rare (minDist: 4–7)
+  ["zeus_peak", "Zeus Zirvesi", "rare", 4, "#1d3557", "#38bdf8", "lightning"],
+  ["emerald_wilds", "Zümrüt Orman", "rare", 4, "#123d2e", "#10b981", "tree"],
+  ["crimson_dunes", "Kızıl Çöl", "rare", 4, "#4a251c", "#f97316", "pyramid"],
+  ["frost_fang", "Ayaz Dişi", "rare", 4, "#1b384d", "#7dd3fc", "crystal"],
+  ["poseidon_trench", "Poseidon Uçurumu", "rare", 5, "#0f3247", "#06b6d4", "trident"],
+  ["sun_pyramid", "Güneş Piramidi", "rare", 5, "#473517", "#fbbf24", "pyramid"],
+  ["moon_shrine", "Ay Tapınağı", "rare", 5, "#282b4f", "#a5b4fc", "moon"],
+  ["storm_gorge", "Fırtına Vadisi", "rare", 5, "#1e2d40", "#60a5fa", "lightning"],
+  ["jade_bamboo", "Yeşim Bambu", "rare", 6, "#163a31", "#34d399", "tree"],
+  ["obsidian_quarry", "Obsidyen Ocağı", "rare", 6, "#241f31", "#94a3b8", "crystal"],
+  ["coral_abyss", "Mercan Dibi", "rare", 6, "#163847", "#fb7185", "wave"],
+  ["gale_spires", "Rüzgar Kuleleri", "rare", 6, "#243447", "#67e8f9", "tower"],
+  ["basalt_gate", "Bazalt Kapısı", "rare", 7, "#2c2930", "#cbd5e1", "gate"],
+  ["amber_canyon", "Kehribar Kanyon", "rare", 7, "#422818", "#f59e0b", "mountain"],
+
+  // Epic (minDist: 8–12)
+  ["hades_pit", "Hades Çukuru", "epic", 8, "#3d141b", "#ef4444", "flame"],
+  ["dragon_roost", "Ejderha Yuvası", "epic", 8, "#421a1a", "#f97316", "dragon"],
+  ["obsidian_tower", "Obsidyen Kule", "epic", 8, "#231938", "#a855f7", "tower"],
+  ["valkyrie_glacier", "Valkür Buzulu", "epic", 9, "#182c4d", "#93c5fd", "wing"],
+  ["anubis_sands", "Anubis Kumları", "epic", 9, "#382819", "#d97706", "pyramid"],
+  ["aurora_crown", "Aurora Tacı", "epic", 9, "#123440", "#2dd4bf", "crystal"],
+  ["blood_citadel", "Kızıl Hisar", "epic", 10, "#401222", "#f43f5e", "tower"],
+  ["titan_anvil", "Titan Örsü", "epic", 10, "#362118", "#fb923c", "crater"],
+  ["echo_labyrinth", "Yankı Labirenti", "epic", 10, "#291e42", "#c084fc", "gate"],
+  ["tempest_eye", "Kasırga Gözü", "epic", 11, "#152847", "#38bdf8", "spiral"],
+  ["sunken_atlantis", "Batık Atlantis", "epic", 11, "#0c2f3d", "#22d3ee", "trident"],
+  ["pheonix_crater", "Anka Krateri", "epic", 11, "#4a1c12", "#facc15", "flame"],
+  ["shadow_sanctum", "Gölge Mabedi", "epic", 12, "#1d1633", "#818cf8", "gate"],
+  ["prism_cavern", "Prizma Mağarası", "epic", 12, "#241c45", "#e879f9", "crystal"],
+
+  // Legendary (minDist: 13+)
+  ["star_gate", "Yıldız Geçidi", "legendary", 13, "#17193b", "#38bdf8", "portal"],
+  ["olympus_throne", "Olimpos Tahtı", "legendary", 13, "#26294a", "#fde047", "lightning"],
+  ["void_horizon", "Hiçlik Ufku", "legendary", 14, "#140f24", "#c084fc", "spiral"],
+  ["solar_forge", "Güneş Ocağı", "legendary", 14, "#4a250e", "#fbbf24", "sun"],
+  ["abyss_leviathan", "Leviathan Çukuru", "legendary", 15, "#081e30", "#00e5ff", "dragon"],
+  ["chronos_spire", "Kronos Kulesi", "legendary", 15, "#211a3d", "#f59e0b", "tower"],
+  ["nebula_sea", "Bulutsu Denizi", "legendary", 16, "#29123b", "#f472b6", "cloud"],
+  ["astral_library", "Astral Kütüphane", "legendary", 17, "#1a1d47", "#60a5fa", "compass"],
+  ["world_tree", "Dünya Ağacı", "legendary", 18, "#0f3326", "#4ade80", "tree"],
+  ["origin_nexus", "Kök Çekirdek", "legendary", 20, "#1f1030", "#fef08a", "portal"],
 ];
+
+export const REGIONS = RAW_REGIONS.map(([id, name, rarity, minDist, themeColor, accentColor, silhouetteType]) => {
+  const rarityInfo = REGION_RARITIES[rarity] || REGION_RARITIES.common;
+  return {
+    id,
+    name,
+    rarity,
+    minDist,
+    themeColor,
+    accentColor,
+    silhouetteType,
+    cloudRgb: hexToRgb(themeColor),
+    icon: SILHOUETTE_ICONS[silhouetteType] || "◈",
+    rewardMeta: id === "meadow_origin" ? 0 : rarityInfo.rewardMeta,
+    desc: `${rarityInfo.label} bölge · Min. mesafe ${minDist}`,
+  };
+});
 
 export const REGION_BY_ID = Object.fromEntries(REGIONS.map((r) => [r.id, r]));
 
@@ -60,11 +134,31 @@ function getMacroSeed(mx, my) {
   }
   const x = (mx + (hash2d(mx, my, 1) - 0.5) * 0.65) * MACRO_CELL_CHUNKS;
   const y = (my + (hash2d(mx, my, 2) - 0.5) * 0.65) * MACRO_CELL_CHUNKS;
-  const distSteps = Math.hypot(mx, my);
-  const eligible = REGIONS.filter((r, idx) => idx > 0 && r.minDist <= Math.max(1, Math.floor(distSteps)));
-  const pool = eligible.length > 0 ? eligible : REGIONS.slice(1);
-  const pickIdx = Math.floor(hash2d(mx, my, 3) * pool.length);
-  return { x, y, region: pool[pickIdx] };
+  const chunkDist = Math.hypot(x, y);
+
+  // Choose highest rarity band unlocked by distance while still keeping variety
+  const eligible = REGIONS.filter((r, idx) => idx > 0 && r.minDist <= Math.max(1, Math.floor(chunkDist)));
+  const pool = eligible.length > 0 ? eligible : REGIONS.slice(1, 12);
+
+  // Slightly weight rarer biomes higher the further out you go
+  const weighted = pool.map((region) => {
+    let w = 1;
+    if (region.rarity === "legendary" && chunkDist >= 13) w = 4;
+    else if (region.rarity === "epic" && chunkDist >= 8) w = 3;
+    else if (region.rarity === "rare" && chunkDist >= 4) w = 2;
+    return { region, w };
+  });
+  const total = weighted.reduce((sum, item) => sum + item.w, 0);
+  let roll = hash2d(mx, my, 3) * total;
+  let chosen = weighted[weighted.length - 1].region;
+  for (const item of weighted) {
+    roll -= item.w;
+    if (roll <= 0) {
+      chosen = item.region;
+      break;
+    }
+  }
+  return { x, y, region: chosen };
 }
 
 /**

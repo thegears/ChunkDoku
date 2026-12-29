@@ -16,7 +16,7 @@ const DEFAULT_FLAGS = {
   totalSolvedChunks: 0,
   metaCurrency: 0,
   metaUpgrades: createDefaultMetaUpgrades(),
-  discoveredRegions: ["origin_haven"],
+  discoveredRegions: ["meadow_origin"],
 };
 
 function readJson(key) {
@@ -127,9 +127,11 @@ export function loadFlags() {
     return { ...DEFAULT_FLAGS, metaUpgrades: createDefaultMetaUpgrades() };
   }
   const rawRegions = Array.isArray(saved.discoveredRegions)
-    ? saved.discoveredRegions.filter((id) => REGION_BY_ID[id])
+    ? saved.discoveredRegions
+        .map((id) => (id === "origin_haven" ? "meadow_origin" : id))
+        .filter((id) => REGION_BY_ID[id])
     : [];
-  if (!rawRegions.includes("origin_haven")) rawRegions.unshift("origin_haven");
+  if (!rawRegions.includes("meadow_origin")) rawRegions.unshift("meadow_origin");
 
   return {
     tutorialSeen: Boolean(saved.tutorialSeen),
@@ -150,9 +152,15 @@ export function loadFlags() {
 
 export function saveFlags(flags) {
   const safeRegions = Array.isArray(flags.discoveredRegions)
-    ? Array.from(new Set(flags.discoveredRegions.filter((id) => REGION_BY_ID[id])))
-    : ["origin_haven"];
-  if (!safeRegions.includes("origin_haven")) safeRegions.unshift("origin_haven");
+    ? Array.from(
+        new Set(
+          flags.discoveredRegions
+            .map((id) => (id === "origin_haven" ? "meadow_origin" : id))
+            .filter((id) => REGION_BY_ID[id])
+        )
+      )
+    : ["meadow_origin"];
+  if (!safeRegions.includes("meadow_origin")) safeRegions.unshift("meadow_origin");
 
   writeJson(STORAGE_KEYS.flags, {
     tutorialSeen: Boolean(flags.tutorialSeen),
