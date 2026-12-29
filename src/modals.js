@@ -22,6 +22,7 @@ export function createModalController({
   onRestartRun,
   onRelicPicked,
   onMetaPurchased,
+  onRecenter,
   onToast,
 }) {
   const mainMenuModal = document.getElementById("main-menu-modal");
@@ -46,6 +47,14 @@ export function createModalController({
   const btnHomeAtlas = document.getElementById("btn-home-atlas");
 
   const pauseModal = document.getElementById("pause-modal");
+  const pauseRegionEl = document.getElementById("pause-region");
+  const pStatHp = document.getElementById("p-stat-hp");
+  const pStatSolved = document.getElementById("p-stat-solved");
+  const pStatRegions = document.getElementById("p-stat-regions");
+  const pStatGold = document.getElementById("p-stat-gold");
+  const btnPauseNewTrigger = document.getElementById("btn-pause-new-trigger");
+  const pauseNewConfirmBox = document.getElementById("pause-new-confirm");
+  const btnPauseNewCancel = document.getElementById("btn-pause-new-cancel");
   const settingsModal = document.getElementById("settings-modal");
   const tutorialModal = document.getElementById("tutorial-modal");
   const relicsModal = document.getElementById("relics-modal");
@@ -55,7 +64,6 @@ export function createModalController({
   const relicsListEl = document.getElementById("relics-list");
   const relicChoiceListEl = document.getElementById("relic-choice-list");
   const gameoverModal = document.getElementById("gameover-modal");
-  const pauseStatsEl = document.getElementById("pause-stats");
   const pauseDevSlot = document.getElementById("pause-dev-slot");
 
   const goSolved = document.getElementById("go-solved");
@@ -506,15 +514,18 @@ export function createModalController({
   }
 
   function syncStats() {
-    const { solvedChunks, chunkCount } = game.getStats();
-    const { bestSolvedChunks, totalSolvedChunks, metaCurrency } = game.state.flags;
-    pauseStatsEl.textContent = t(lang(), "pause.stats", {
-      s: solvedChunks,
-      c: chunkCount,
-      b: bestSolvedChunks,
-      m: metaCurrency || 0,
-      t: totalSolvedChunks,
-    });
+    const { solvedChunks } = game.getStats();
+    const active = game.getActiveChunk();
+    const reg = getRegionAtChunk(active.cx, active.cy);
+    if (pauseRegionEl) pauseRegionEl.textContent = `${reg.icon} ${reg.name}`;
+    if (pStatHp) pStatHp.textContent = `${game.state.hp}/${game.state.maxHp}`;
+    if (pStatSolved) pStatSolved.textContent = String(solvedChunks);
+    if (pStatRegions) {
+      pStatRegions.textContent = `${(game.state.flags.discoveredRegions || []).length}/${REGIONS.length}`;
+    }
+    if (pStatGold) pStatGold.textContent = String(game.state.energy || 0);
+    if (pauseNewConfirmBox) pauseNewConfirmBox.hidden = true;
+    if (btnPauseNewTrigger) btnPauseNewTrigger.hidden = false;
   }
 
   function syncSettingsUI() {
@@ -789,6 +800,19 @@ export function createModalController({
   document.getElementById("btn-pause-home").addEventListener("click", openHome);
 
   document.getElementById("btn-pause-resume").addEventListener("click", closePause);
+  document.getElementById("btn-pause-close")?.addEventListener("click", closePause);
+  document.getElementById("btn-pause-recenter")?.addEventListener("click", () => {
+    closePause();
+    onRecenter?.();
+  });
+  btnPauseNewTrigger?.addEventListener("click", () => {
+    btnPauseNewTrigger.hidden = true;
+    if (pauseNewConfirmBox) pauseNewConfirmBox.hidden = false;
+  });
+  btnPauseNewCancel?.addEventListener("click", () => {
+    if (pauseNewConfirmBox) pauseNewConfirmBox.hidden = true;
+    if (btnPauseNewTrigger) btnPauseNewTrigger.hidden = false;
+  });
   document.getElementById("btn-open-relics").addEventListener("click", () =>
     openSubModal("relics", { fromPause: true })
   );

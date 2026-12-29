@@ -1082,6 +1082,56 @@ body.is-transitioning {
   max-width: 420px;
 }
 
+/* Tactical Pause Modal */
+.pause-card {
+  max-width: 390px;
+}
+
+.pause-stats-strip {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.pause-stat-card {
+  padding: 8px 4px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.pause-stat-label {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #94a3b8;
+}
+
+.pause-stat-value {
+  font-size: 14px;
+  font-weight: 900;
+  color: #f8fafc;
+}
+
+.pause-resume-cta {
+  min-height: 50px;
+  padding: 10px 16px;
+}
+
+.pause-row-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.pause-btn {
+  min-height: 44px;
+  font-size: 13.5px;
+}
+
 .atlas-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

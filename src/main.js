@@ -176,6 +176,7 @@ const modals = createModalController({
     );
     refresh();
   },
+  onRecenter: () => handleCenter(),
   onToast: showToast,
 });
 

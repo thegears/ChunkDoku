@@ -79,21 +79,61 @@
     </div>
   </footer>
 
-  <!-- Pause Overlay (z-index: 40) -->
+  <!-- Tactical Pause Overlay (z-index: 40) -->
   <div id="pause-modal" class="modal-backdrop modal-pause" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden>
-    <div class="modal-card">
-      <div class="modal-header">
-        <h2 id="pause-title" data-i18n="pause.title">Duraklatıldı</h2>
-        <p id="pause-stats" class="modal-subtitle">Bu oyun: 0/1</p>
+    <div class="modal-card codex-card pause-card">
+      <div class="codex-rivets" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+      <div class="modal-header codex-header">
+        <div>
+          <h2 id="pause-title" class="codex-title" data-i18n="pause.title">DURAKLATILDI</h2>
+          <p id="pause-region" class="codex-counter">Başlangıç Çayırı</p>
+        </div>
+        <button id="btn-pause-close" class="codex-close-btn" type="button" aria-label="Devam Et">✕</button>
       </div>
+      <div class="codex-divider" aria-hidden="true"></div>
+
+      <!-- 4 Live Mini Stats -->
+      <div class="pause-stats-strip">
+        <div class="pause-stat-card">
+          <span class="pause-stat-label" data-i18n="pause.hp">Can</span>
+          <span id="p-stat-hp" class="pause-stat-value rl-hp">3/3</span>
+        </div>
+        <div class="pause-stat-card">
+          <span class="pause-stat-label" data-i18n="pause.solved">Board</span>
+          <span id="p-stat-solved" class="pause-stat-value">0</span>
+        </div>
+        <div class="pause-stat-card">
+          <span class="pause-stat-label" data-i18n="pause.regions">Keşif</span>
+          <span id="p-stat-regions" class="pause-stat-value rl-regions">1/50</span>
+        </div>
+        <div class="pause-stat-card">
+          <span class="pause-stat-label" data-i18n="pause.gold">Enerji</span>
+          <span id="p-stat-gold" class="pause-stat-value rl-energy">0</span>
+        </div>
+      </div>
+
       <div class="modal-menu">
-        <button id="btn-pause-resume" class="menu-btn menu-btn-primary" type="button" data-i18n="pause.resume">Devam Et</button>
-        <button id="btn-open-relics" class="menu-btn" type="button" data-i18n="pause.relics">Yadigarlar</button>
-        <button id="btn-open-settings" class="menu-btn" type="button" data-i18n="pause.settings">Ayarlar</button>
-        <button id="btn-open-tutorial" class="menu-btn" type="button" data-i18n="pause.guide">Nasıl Oynanır</button>
-        <button id="btn-pause-home" class="menu-btn" type="button" data-i18n="pause.home">Ana Menüye Dön</button>
-        <button id="btn-new" class="menu-btn menu-btn-danger" type="button" data-i18n="pause.newRun">Yeni Run</button>
+        <button id="btn-pause-resume" class="cta-card pause-resume-cta" type="button">
+          <span class="cta-title" data-i18n="pause.resume">Devam Et</span>
+          <span class="cta-arrow" aria-hidden="true">▶</span>
+        </button>
+        <button id="btn-pause-recenter" class="menu-btn pause-btn" type="button" data-i18n="pause.recenter">Aktif Kareye Dön</button>
+        <div class="pause-row-2">
+          <button id="btn-open-settings" class="menu-btn pause-btn" type="button" data-i18n="pause.settings">Ayarlar</button>
+          <button id="btn-open-tutorial" class="menu-btn pause-btn" type="button" data-i18n="pause.guide">Nasıl Oynanır</button>
+        </div>
+        <button id="btn-open-relics" class="menu-btn pause-btn" type="button" data-i18n="pause.relics">Yadigarlar</button>
+        <button id="btn-pause-home" class="menu-btn pause-btn" type="button" data-i18n="pause.home">Ana Menüye Dön</button>
+        <button id="btn-pause-new-trigger" class="menu-btn reset-danger-btn" type="button" data-i18n="pause.newRun">Yeni Sefer (Sıfırla)</button>
+        <div id="pause-new-confirm" class="reset-confirm-box" hidden>
+          <p class="reset-confirm-text" data-i18n="pause.newRunConfirm">Aktif sefer sıfırlanıp yeni harita başlatılsın mı?</p>
+          <div class="reset-confirm-actions">
+            <button id="btn-new" class="menu-btn menu-btn-danger" type="button" data-i18n="pause.newRunYes">Evet, Yeni Sefer</button>
+            <button id="btn-pause-new-cancel" class="menu-btn" type="button" data-i18n="settings.resetNo">Vazgeç</button>
+          </div>
+        </div>
       </div>
+
       <div id="pause-dev-slot"></div>
     </div>
   </div>
