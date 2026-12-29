@@ -1,11 +1,23 @@
 import { STORAGE_KEYS } from "./constants.js";
+import { detectDefaultLanguage } from "./i18n.js";
 import { createDefaultMetaUpgrades, normalizeMetaUpgrades } from "./meta.js";
 import { REGION_BY_ID } from "./regions.js";
 
-const DEFAULT_SETTINGS = {
-  theme: "slate",
-  showErrors: true,
-};
+const SETTINGS_KEY = "chunkdoku_settings";
+
+function getDefaultSettings() {
+  return {
+    language: detectDefaultLanguage(),
+    theme: "slate",
+    soundEnabled: true,
+    volume: 70,
+    hapticsEnabled: true,
+    autoDimDigits: true,
+    showTimer: true,
+    showErrors: true,
+    bgEffects: true,
+  };
+}
 
 const DEFAULT_FLAGS = {
   tutorialSeen: false,
@@ -71,6 +83,7 @@ export function saveGameState(state) {
     combo: state.combo,
     maxCombo: state.maxCombo,
     maxDist: state.maxDist || 0,
+    elapsedSeconds: state.elapsedSeconds || 0,
     runNewRecord: Boolean(state.runNewRecord),
     runMetaEarned: state.runMetaEarned || 0,
     runDiscoveredRegions: Array.isArray(state.runDiscoveredRegions)
@@ -103,21 +116,49 @@ export function hasSavedRun() {
   return Boolean(data && !data.gameOver && data.chunks.length > 0);
 }
 
-/* ---- Persistent Settings (preserved across New Game) ---- */
+/* ---- Persistent Settings (stored separately under `chunkdoku_settings`) ---- */
 export function loadSettings() {
-  const saved = readJson(STORAGE_KEYS.settings);
-  if (!saved || typeof saved !== "object") return { ...DEFAULT_SETTINGS };
+  const defaults = getDefaultSettings();
+  const saved = readJson(SETTINGS_KEY) || readJson(STORAGE_KEYS.settings);
+  if (!saved || typeof saved !== "object") return defaults;
   return {
-    theme: ["slate", "ocean", "light"].includes(saved.theme) ? saved.theme : "slate",
-    showErrors: typeof saved.showErrors === "boolean" ? saved.showErrors : true,
+    language: saved.language === "en" || saved.language === "tr" ? saved.language : defaults.language,
+    theme: ["slate", "ocean", "light"].includes(saved.theme) ? saved.theme : defaults.theme,
+    soundEnabled: typeof saved.soundEnabled === "boolean" ? saved.soundEnabled : defaults.soundEnabled,
+    volume: Number.isFinite(saved.volume) ? Math.max(0, Math.min(100, Math.round(saved.volume))) : defaults.volume,
+    hapticsEnabled: typeof saved.hapticsEnabled === "boolean" ? saved.hapticsEnabled : defaults.hapticsEnabled,
+    autoDimDigits: typeof saved.autoDimDigits === "boolean" ? saved.autoDimDigits : defaults.autoDimDigits,
+    showTimer: typeof saved.showTimer === "boolean" ? saved.showTimer : defaults.showTimer,
+    showErrors: typeof saved.showErrors === "boolean" ? saved.showErrors : defaults.showErrors,
+    bgEffects: typeof saved.bgEffects === "boolean" ? saved.bgEffects : defaults.bgEffects,
   };
 }
 
 export function saveSettings(settings) {
-  writeJson(STORAGE_KEYS.settings, {
-    theme: settings.theme,
+  const payload = {
+    language: settings.language === "en" ? "en" : "tr",
+    theme: ["slate", "ocean", "light"].includes(settings.theme) ? settings.theme : "slate",
+    soundEnabled: Boolean(settings.soundEnabled),
+    volume: Number.isFinite(settings.volume) ? Math.max(0, Math.min(100, Math.round(settings.volume))) : 70,
+    hapticsEnabled: Boolean(settings.hapticsEnabled),
+    autoDimDigits: Boolean(settings.autoDimDigits),
+    showTimer: Boolean(settings.showTimer),
     showErrors: Boolean(settings.showErrors),
-  });
+    bgEffects: Boolean(settings.bgEffects),
+  };
+  writeJson(SETTINGS_KEY, payload);
+  writeJson(STORAGE_KEYS.settings, payload);
+}
+
+export function clearAllStorage() {
+  try {
+    localStorage.removeItem(STORAGE_KEYS.progress);
+    localStorage.removeItem(STORAGE_KEYS.settings);
+    localStorage.removeItem(SETTINGS_KEY);
+    localStorage.removeItem(STORAGE_KEYS.flags);
+  } catch {
+    // Ignore storage errors in restricted environments
+  }
 }
 
 /* ---- Persistent Flags, Records & Meta Progression (preserved across New Game) ---- */

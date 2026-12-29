@@ -52,6 +52,7 @@ export function createGameState() {
     combo: 0,
     maxCombo: 0,
     maxDist: 0,
+    elapsedSeconds: 0,
     runNewRecord: false,
     runMetaEarned: 0,
     runDiscoveredRegions: [],
@@ -550,6 +551,7 @@ export function createGameState() {
     state.combo = 0;
     state.maxCombo = 0;
     state.maxDist = 0;
+    state.elapsedSeconds = 0;
     state.runNewRecord = false;
     state.runMetaEarned = 0;
     state.runDiscoveredRegions = [];
@@ -628,6 +630,7 @@ export function createGameState() {
       state.combo = Number.isFinite(saved.combo) ? saved.combo : 0;
       state.maxCombo = Number.isFinite(saved.maxCombo) ? saved.maxCombo : 0;
       state.maxDist = Number.isFinite(saved.maxDist) ? saved.maxDist : 0;
+      state.elapsedSeconds = Number.isFinite(saved.elapsedSeconds) ? saved.elapsedSeconds : 0;
       state.runNewRecord = Boolean(saved.runNewRecord);
       state.runMetaEarned = Number.isFinite(saved.runMetaEarned) ? saved.runMetaEarned : 0;
       state.runDiscoveredRegions = Array.isArray(saved.runDiscoveredRegions)
@@ -659,6 +662,26 @@ export function createGameState() {
       fallback = chunk;
     }
     return fallback || { cx: 0, cy: 0 };
+  }
+
+  function getCompletedDigitsInActiveChunk() {
+    const active = getActiveChunk();
+    const x0 = active.cx * STEP;
+    const y0 = active.cy * STEP;
+    const counts = new Uint8Array(10);
+    for (let r = 0; r < CHUNK_SIZE; r++) {
+      for (let c = 0; c < CHUNK_SIZE; c++) {
+        const cell = getCell(x0 + c, y0 + r);
+        if (cell && cell.value >= 1 && cell.value <= 9 && cell.value === cell.solution) {
+          counts[cell.value]++;
+        }
+      }
+    }
+    const done = new Set();
+    for (let d = 1; d <= 9; d++) {
+      if (counts[d] >= CHUNK_SIZE) done.add(d);
+    }
+    return done;
   }
 
   function getStats() {
@@ -704,6 +727,7 @@ export function createGameState() {
     markTutorialSeen,
     getActiveTheme,
     getActiveChunk,
+    getCompletedDigitsInActiveChunk,
     getStats,
     persist: () => saveGameState(state),
   };

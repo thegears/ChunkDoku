@@ -1,6 +1,8 @@
+import { playSfx, triggerHaptic } from "./audio.js";
 import { createCamera } from "./camera.js";
 import { NEIGHBOR_DIRS, THEMES, ZONE_TIERS } from "./constants.js";
 import { mountDevSection } from "./devTools.js";
+import { applyDomTranslations } from "./i18n.js";
 import { attachInput } from "./input.js";
 import { createModalController } from "./modals.js";
 import { getRarityInfo, getRelicById } from "./relics.js";
@@ -14,6 +16,7 @@ const statHp = document.getElementById("stat-hp");
 const statEnergy = document.getElementById("stat-energy");
 const statCombo = document.getElementById("stat-combo");
 const statRegions = document.getElementById("stat-regions");
+const statTimer = document.getElementById("stat-timer");
 const relicSlots = document.querySelectorAll(".relic-slot");
 const toastEl = document.getElementById("toast");
 const btnCenter = document.getElementById("btn-center");
@@ -58,6 +61,12 @@ function showToast(message) {
   }, 2400);
 }
 
+function formatTime(sec) {
+  const s = Math.max(0, Math.floor(sec || 0));
+  const m = Math.floor(s / 60);
+  return `${String(m).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+}
+
 function updateHud() {
   const { chunkCount, solvedChunks } = game.getStats();
   statBadge.textContent = `${solvedChunks}/${chunkCount} bölge`;
@@ -67,8 +76,22 @@ function updateHud() {
   if (statRegions) {
     statRegions.textContent = `◈ ${(game.state.flags.discoveredRegions || []).length}/${REGIONS.length}`;
   }
+  if (statTimer) {
+    statTimer.hidden = game.state.settings.showTimer === false;
+    statTimer.textContent = formatTime(game.state.elapsedSeconds);
+  }
   btnNotes.classList.toggle("is-active", game.state.noteMode);
   btnNotes.setAttribute("aria-pressed", String(game.state.noteMode));
+
+  // Auto-dim completed 9/9 digits on keypad when setting is enabled
+  const completed =
+    game.state.settings.autoDimDigits !== false
+      ? game.getCompletedDigitsInActiveChunk()
+      : new Set();
+  for (const btn of numButtons) {
+    const num = Number(btn.dataset.num);
+    btn.classList.toggle("is-completed", completed.has(num));
+  }
 
   const fallbackIcons = ["✦", "◈", "⬡"];
   relicSlots.forEach((slotEl, idx) => {
@@ -102,6 +125,7 @@ const modals = createModalController({
   game,
   onBlockChange: () => {
     if (modals.isBlocked()) inputController?.resetInputState();
+    updateHud();
   },
   onThemeChange: applyTheme,
   onRender: requestRender,
@@ -150,22 +174,33 @@ function handleNumberInput(num) {
   if (!result.changed) return;
 
   if (result.correctEntry) {
+    playSfx("correct", game.state.settings);
+    triggerHaptic(result.comboBonus > 0 ? "combo" : "tap", game.state.settings);
     renderer.triggerCellPop(sel.gx, sel.gy, "#38bdf8");
     for (const item of result.completedRows) renderer.triggerRowSweep(item.chunk, item.row);
     for (const item of result.completedCols) renderer.triggerColSweep(item.chunk, item.col);
     for (const item of result.completedBoxes) {
       renderer.triggerBoxSweep(item.chunk, item.boxRow, item.boxCol);
     }
+  } else if (!result.wrongEntry) {
+    playSfx("tap", game.state.settings);
+    triggerHaptic("tap", game.state.settings);
   }
 
   if (result.shieldBlocked) {
+    playSfx("shield", game.state.settings);
+    triggerHaptic("combo", game.state.settings);
     renderer.triggerBurstAtCell(sel.gx, sel.gy, "#38bdf8", 12);
     showToast("🛡 Kalkan yanlış hamleyi engelledi!");
   } else if (result.wrongEntry && !result.triggerGameOver) {
+    playSfx("wrong", game.state.settings);
+    triggerHaptic("wrong", game.state.settings);
     showToast(`Yanlış! -1 Can (${game.state.hp}/${game.state.maxHp})`);
   } else if (result.comboBonus > 0 && result.newlySolved.length === 0) {
     showToast(`🔥 Kombo Ustası! +${result.comboBonus} Enerji`);
   } else if (result.newlySolved.length > 0) {
+    playSfx("chunk", game.state.settings);
+    triggerHaptic("chunk", game.state.settings);
     // Disperse fog over the 4 neighbor directions of every newly solved chunk
     for (const chunk of result.newlySolved) {
       renderer.triggerBurstAtChunk(chunk.cx, chunk.cy, chunk.isBoss ? "#fbbf24" : "#34d399", 18);
@@ -204,6 +239,8 @@ function handleExpandSlot(slot) {
     );
     camera.animateToChunk(slot.cx, slot.cy, { fit: false, onUpdate: requestRender });
     const radarMsg = result.radarRevealed > 0 ? ` · 📡 +${result.radarRevealed} kare` : "";
+    playSfx("chunk", game.state.settings);
+    triggerHaptic("chunk", game.state.settings);
     if (result.discoveredRegion) {
       const r = result.discoveredRegion;
       showToast(`${r.icon} ${r.name} Keşfedildi! (+${r.rewardMeta} Öz)${radarMsg}`);
@@ -250,11 +287,21 @@ function handleNewGame() {
   refresh();
 }
 
-// Initial theme, sizing & framing
+// Initial language, theme, sizing & framing
+applyDomTranslations(game.state.settings.language);
 applyTheme(game.getActiveTheme());
 renderer.resize();
 camera.centerOnChunk(0, 0, true);
 refresh();
+
+// Lightweight 1s expedition timer (paused when any modal is open)
+setInterval(() => {
+  if (modals.isBlocked() || game.state.gameOver || document.hidden) return;
+  game.state.elapsedSeconds = (game.state.elapsedSeconds || 0) + 1;
+  if (statTimer && game.state.settings.showTimer !== false) {
+    statTimer.textContent = formatTime(game.state.elapsedSeconds);
+  }
+}, 1000);
 
 // Input bindings with full touch/pointer lock protection
 inputController = attachInput(canvas, camera, game, {

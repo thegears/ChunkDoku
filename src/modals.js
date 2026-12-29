@@ -1,7 +1,9 @@
 import { TRANSITION_FAILSAFE_MS } from "./constants.js";
+import { applyDomTranslations } from "./i18n.js";
 import { META_UPGRADES, getUpgradeCost } from "./meta.js";
 import { REGION_RARITIES, REGIONS, getRegionAtChunk, getRegionById } from "./regions.js";
 import { RELICS, getRarityInfo, getRelicById, pickRelicChoices } from "./relics.js";
+import { clearAllStorage } from "./storage.js";
 
 const TUTORIAL_STEPS = [
   {
@@ -76,8 +78,20 @@ export function createModalController({
   const goRelicsList = document.getElementById("go-relics-list");
   const goRecordPill = document.getElementById("go-record-pill");
 
+  const langButtons = document.querySelectorAll("[data-lang-option]");
   const themeButtons = document.querySelectorAll("[data-theme-option]");
+  const toggleSound = document.getElementById("toggle-sound");
+  const sliderVolume = document.getElementById("slider-volume");
+  const volumeLabel = document.getElementById("volume-label");
+  const toggleHaptics = document.getElementById("toggle-haptics");
+  const toggleAutoDim = document.getElementById("toggle-autodim");
+  const toggleTimer = document.getElementById("toggle-timer");
   const toggleErrors = document.getElementById("toggle-errors");
+  const toggleBgEffects = document.getElementById("toggle-bgeffects");
+  const btnResetAll = document.getElementById("btn-reset-all");
+  const resetConfirmBox = document.getElementById("reset-confirm-box");
+  const btnResetConfirm = document.getElementById("btn-reset-confirm");
+  const btnResetCancel = document.getElementById("btn-reset-cancel");
 
   const tutBadge = document.getElementById("tut-badge");
   const tutTitle = document.getElementById("tut-title");
@@ -482,13 +496,27 @@ export function createModalController({
   }
 
   function syncSettingsUI() {
-    const currentTheme = game.state.settings.theme;
-    for (const btn of themeButtons) {
-      const selected = btn.dataset.themeOption === currentTheme;
+    const s = game.state.settings;
+    for (const btn of langButtons) {
+      const selected = btn.dataset.langOption === s.language;
       btn.classList.toggle("is-active", selected);
       btn.setAttribute("aria-pressed", String(selected));
     }
-    toggleErrors.checked = Boolean(game.state.settings.showErrors);
+    for (const btn of themeButtons) {
+      const selected = btn.dataset.themeOption === s.theme;
+      btn.classList.toggle("is-active", selected);
+      btn.setAttribute("aria-pressed", String(selected));
+    }
+    if (toggleSound) toggleSound.checked = Boolean(s.soundEnabled);
+    if (sliderVolume) sliderVolume.value = String(s.volume ?? 70);
+    if (volumeLabel) volumeLabel.textContent = `${s.volume ?? 70}%`;
+    if (toggleHaptics) toggleHaptics.checked = Boolean(s.hapticsEnabled);
+    if (toggleAutoDim) toggleAutoDim.checked = Boolean(s.autoDimDigits);
+    if (toggleTimer) toggleTimer.checked = Boolean(s.showTimer);
+    if (toggleErrors) toggleErrors.checked = Boolean(s.showErrors);
+    if (toggleBgEffects) toggleBgEffects.checked = Boolean(s.bgEffects);
+    if (resetConfirmBox) resetConfirmBox.hidden = true;
+    if (btnResetAll) btnResetAll.hidden = false;
   }
 
   function renderTutorialStep() {
@@ -670,6 +698,16 @@ export function createModalController({
     }
   });
 
+  for (const btn of langButtons) {
+    btn.addEventListener("click", () => {
+      const language = btn.dataset.langOption === "en" ? "en" : "tr";
+      game.updateSettings({ language });
+      applyDomTranslations(language);
+      syncSettingsUI();
+      syncHomeUI();
+    });
+  }
+
   for (const btn of themeButtons) {
     btn.addEventListener("click", () => {
       const theme = btn.dataset.themeOption;
@@ -680,9 +718,46 @@ export function createModalController({
     });
   }
 
-  toggleErrors.addEventListener("change", () => {
+  toggleSound?.addEventListener("change", () => {
+    game.updateSettings({ soundEnabled: toggleSound.checked });
+  });
+  sliderVolume?.addEventListener("input", () => {
+    const volume = Number(sliderVolume.value);
+    if (volumeLabel) volumeLabel.textContent = `${volume}%`;
+    game.updateSettings({ volume });
+  });
+  toggleHaptics?.addEventListener("change", () => {
+    game.updateSettings({ hapticsEnabled: toggleHaptics.checked });
+  });
+  toggleAutoDim?.addEventListener("change", () => {
+    game.updateSettings({ autoDimDigits: toggleAutoDim.checked });
+    onRender();
+  });
+  toggleTimer?.addEventListener("change", () => {
+    game.updateSettings({ showTimer: toggleTimer.checked });
+    onBlockChange?.();
+  });
+  toggleErrors?.addEventListener("change", () => {
     game.updateSettings({ showErrors: toggleErrors.checked });
     onRender();
+  });
+  toggleBgEffects?.addEventListener("change", () => {
+    game.updateSettings({ bgEffects: toggleBgEffects.checked });
+    onRender();
+  });
+
+  // Two-step Reset All Progress confirmation
+  btnResetAll?.addEventListener("click", () => {
+    btnResetAll.hidden = true;
+    resetConfirmBox.hidden = false;
+  });
+  btnResetCancel?.addEventListener("click", () => {
+    resetConfirmBox.hidden = true;
+    btnResetAll.hidden = false;
+  });
+  btnResetConfirm?.addEventListener("click", () => {
+    clearAllStorage();
+    window.location.reload();
   });
 
   return {

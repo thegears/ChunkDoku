@@ -494,7 +494,8 @@ export function createRenderer(canvas, camera, game) {
     const themeName = game.getActiveTheme();
     const colors = palette();
     const now = performance.now();
-    const reduceMotion = isReducedMotion();
+    const bgEffects = game.state.settings.bgEffects !== false;
+    const reduceMotion = isReducedMotion() || !bgEffects;
     drawBackdrop(width, height, colors);
 
     const bounds = camera.getVisibleWorldBounds(CELL_SIZE * 2);
@@ -523,14 +524,16 @@ export function createRenderer(canvas, camera, game) {
       }
     }
 
-    // Full-viewport cloud/fog blanket with soft radial cutouts over open chunks & unlocked gateways
-    fog.drawViewportFog(ctx, camera, bounds, {
-      chunks: game.state.chunks,
-      neighborSlots,
-      themeName,
-      now,
-      reduceMotion,
-    });
+    // Full-viewport cloud/fog blanket (skipped when Background Effects is disabled for battery/FPS)
+    if (bgEffects) {
+      fog.drawViewportFog(ctx, camera, bounds, {
+        chunks: game.state.chunks,
+        neighborSlots,
+        themeName,
+        now,
+        reduceMotion,
+      });
+    }
 
     // Draw unlocked '+' gateway frames crisply through the feathered mist openings
     for (const slot of neighborSlots) {
@@ -567,20 +570,20 @@ export function createRenderer(canvas, camera, game) {
     }
 
     // Lightweight glow sweeps, cell pop rings, and spark bursts
-    fx.drawWorldFx(ctx, now);
+    if (bgEffects) fx.drawWorldFx(ctx, now);
 
     // Active cloud dissipation bursts scattering outward over newly revealed areas
-    fog.drawActiveDissipations(ctx, bounds, themeName, now, reduceMotion);
+    if (bgEffects) fog.drawActiveDissipations(ctx, bounds, themeName, now, reduceMotion);
 
     ctx.restore();
 
     // Screen-space ambient dust/ember motes and atmospheric vignette
-    drawScreenAtmosphere(ctx, width, height, themeName, now, reduceMotion);
+    if (bgEffects) drawScreenAtmosphere(ctx, width, height, themeName, now, reduceMotion);
 
     const flash = game.state.lastErrorFlash;
     const flashActive = Boolean(flash && now - flash.at < 360);
-    const ambientLive = !reduceMotion && themeName !== "light";
-    return ambientLive || flashActive || fog.hasActiveAnimations(now) || fx.hasActiveFx(now);
+    const ambientLive = bgEffects && !reduceMotion && themeName !== "light";
+    return ambientLive || flashActive || (bgEffects && (fog.hasActiveAnimations(now) || fx.hasActiveFx(now)));
   }
 
   return {

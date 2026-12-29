@@ -36,6 +36,7 @@
       <span id="stat-energy" class="rl-pill rl-energy" title="Altın / Enerji">◆ 0</span>
       <span id="stat-combo" class="rl-pill rl-combo" title="Kombo">⚡ ×0</span>
       <span id="stat-regions" class="rl-pill rl-regions" title="Keşfedilen Bölgeler">◈ 1/50</span>
+      <span id="stat-timer" class="rl-pill rl-timer" title="Süre">00:00</span>
     </div>
   </header>
 
@@ -54,8 +55,8 @@
       <button class="num-btn" type="button" data-num="9">9</button>
     </div>
     <div class="tool-row">
-      <button id="btn-notes" class="tool-btn" type="button" aria-pressed="false">Not</button>
-      <button id="btn-erase" class="tool-btn" type="button">Sil</button>
+      <button id="btn-notes" class="tool-btn" type="button" aria-pressed="false" data-i18n="hud.notes">Not</button>
+      <button id="btn-erase" class="tool-btn" type="button" data-i18n="hud.erase">Sil</button>
     </div>
     <div class="relic-bar" aria-label="Yetenek ve yadigar slotları">
       <button class="relic-slot" type="button" data-relic="0" aria-label="Kilitli yadigar slotu 1">
@@ -74,40 +75,101 @@
   <div id="pause-modal" class="modal-backdrop modal-pause" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden>
     <div class="modal-card">
       <div class="modal-header">
-        <h2 id="pause-title">Duraklatıldı</h2>
+        <h2 id="pause-title" data-i18n="pause.title">Duraklatıldı</h2>
         <p id="pause-stats" class="modal-subtitle">Bu oyun: 0/1</p>
       </div>
       <div class="modal-menu">
-        <button id="btn-pause-resume" class="menu-btn menu-btn-primary" type="button">Devam Et</button>
-        <button id="btn-open-relics" class="menu-btn" type="button">Yadigarlar</button>
-        <button id="btn-open-settings" class="menu-btn" type="button">Ayarlar</button>
-        <button id="btn-open-tutorial" class="menu-btn" type="button">Nasıl Oynanır</button>
-        <button id="btn-pause-home" class="menu-btn" type="button">Ana Menüye Dön</button>
-        <button id="btn-new" class="menu-btn menu-btn-danger" type="button">Yeni Run</button>
+        <button id="btn-pause-resume" class="menu-btn menu-btn-primary" type="button" data-i18n="pause.resume">Devam Et</button>
+        <button id="btn-open-relics" class="menu-btn" type="button" data-i18n="pause.relics">Yadigarlar</button>
+        <button id="btn-open-settings" class="menu-btn" type="button" data-i18n="pause.settings">Ayarlar</button>
+        <button id="btn-open-tutorial" class="menu-btn" type="button" data-i18n="pause.guide">Nasıl Oynanır</button>
+        <button id="btn-pause-home" class="menu-btn" type="button" data-i18n="pause.home">Ana Menüye Dön</button>
+        <button id="btn-new" class="menu-btn menu-btn-danger" type="button" data-i18n="pause.newRun">Yeni Run</button>
       </div>
       <div id="pause-dev-slot"></div>
     </div>
   </div>
 
-  <!-- Settings Sub-Modal (z-index: 60) -->
+  <!-- Tactical 4-Card Settings Sub-Modal (z-index: 60) -->
   <div id="settings-modal" class="modal-backdrop modal-sub" role="dialog" aria-modal="true" aria-labelledby="settings-title" hidden>
-    <div class="modal-card">
+    <div class="modal-card tactical-panel settings-card">
       <div class="modal-header">
-        <h2 id="settings-title">Ayarlar</h2>
+        <h2 id="settings-title" data-i18n="settings.title">Ayarlar</h2>
         <button id="btn-settings-close" class="close-btn" type="button" aria-label="Ayarları kapat">✕</button>
       </div>
-      <div class="setting-group">
-        <span class="setting-label">Tema</span>
-        <div class="segmented" role="group" aria-label="Tema seçimi">
-          <button type="button" class="seg-btn" data-theme-option="slate" aria-pressed="true">Koyu</button>
-          <button type="button" class="seg-btn" data-theme-option="ocean" aria-pressed="false">Okyanus</button>
-          <button type="button" class="seg-btn" data-theme-option="light" aria-pressed="false">Açık</button>
+
+      <!-- 01 Language -->
+      <section class="setting-card">
+        <h3 class="setting-card-title" data-i18n="settings.s1">01 DİL</h3>
+        <div class="segmented segmented-2" role="group" aria-label="Dil seçimi">
+          <button type="button" class="seg-btn" data-lang-option="en" aria-pressed="false">EN</button>
+          <button type="button" class="seg-btn" data-lang-option="tr" aria-pressed="true">TR</button>
+        </div>
+      </section>
+
+      <!-- 02 Sound & Haptics -->
+      <section class="setting-card">
+        <h3 class="setting-card-title" data-i18n="settings.s2">02 SES &amp; HAPTİK</h3>
+        <label class="setting-toggle">
+          <span data-i18n="settings.sound">Ses Efektleri</span>
+          <input id="toggle-sound" type="checkbox" checked />
+        </label>
+        <div class="setting-slider-row">
+          <div class="setting-slider-head">
+            <span data-i18n="settings.volume">Ses Seviyesi</span>
+            <strong id="volume-label">70%</strong>
+          </div>
+          <input id="slider-volume" class="volume-slider" type="range" min="0" max="100" step="5" value="70" />
+        </div>
+        <label class="setting-toggle">
+          <span data-i18n="settings.haptics">Titreşim (Haptic)</span>
+          <input id="toggle-haptics" type="checkbox" checked />
+        </label>
+      </section>
+
+      <!-- 03 Gameplay -->
+      <section class="setting-card">
+        <h3 class="setting-card-title" data-i18n="settings.s3">03 OYNANIŞ</h3>
+        <label class="setting-toggle">
+          <span data-i18n="settings.autoDim">Tamamlanan Sayıları Soldur</span>
+          <input id="toggle-autodim" type="checkbox" checked />
+        </label>
+        <label class="setting-toggle">
+          <span data-i18n="settings.timer">Süre Göstergesi</span>
+          <input id="toggle-timer" type="checkbox" checked />
+        </label>
+        <label class="setting-toggle">
+          <span data-i18n="settings.errors">Hataları Anında Göster</span>
+          <input id="toggle-errors" type="checkbox" checked />
+        </label>
+      </section>
+
+      <!-- 04 Appearance -->
+      <section class="setting-card">
+        <h3 class="setting-card-title" data-i18n="settings.s4">04 GÖRÜNÜM</h3>
+        <label class="setting-toggle">
+          <span data-i18n="settings.bgEffects">Arka Plan Efektleri (Sis &amp; Parıltı)</span>
+          <input id="toggle-bgeffects" type="checkbox" checked />
+        </label>
+        <div class="setting-group">
+          <span class="setting-label" data-i18n="settings.theme">Tema</span>
+          <div class="segmented" role="group" aria-label="Tema seçimi">
+            <button type="button" class="seg-btn" data-theme-option="slate" aria-pressed="true" data-i18n="settings.themeSlate">Koyu</button>
+            <button type="button" class="seg-btn" data-theme-option="ocean" aria-pressed="false" data-i18n="settings.themeOcean">Okyanus</button>
+            <button type="button" class="seg-btn" data-theme-option="light" aria-pressed="false" data-i18n="settings.themeLight">Açık</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Two-step Danger Reset -->
+      <button id="btn-reset-all" class="menu-btn reset-danger-btn" type="button" data-i18n="settings.reset">Tüm İlerlemeyi Sıfırla</button>
+      <div id="reset-confirm-box" class="reset-confirm-box" hidden>
+        <p class="reset-confirm-text" data-i18n="settings.resetConfirmText">Emin misin? Tüm rekorlar, keşifler ve Öz silinecek.</p>
+        <div class="reset-confirm-actions">
+          <button id="btn-reset-confirm" class="menu-btn menu-btn-danger" type="button" data-i18n="settings.resetYes">Evet, Sıfırla</button>
+          <button id="btn-reset-cancel" class="menu-btn" type="button" data-i18n="settings.resetNo">Vazgeç</button>
         </div>
       </div>
-      <label class="setting-toggle">
-        <span>Hatalı girişleri kırmızı vurgula</span>
-        <input id="toggle-errors" type="checkbox" checked />
-      </label>
     </div>
   </div>
 
@@ -171,29 +233,29 @@
           </svg>
         </div>
         <h1 id="home-title" class="home-title">ChunkDoku</h1>
-        <p class="home-tagline">Sonsuz Sudoku Keşif Atlası</p>
+        <p class="home-tagline" data-i18n="home.tagline">Sonsuz Sudoku Keşif Atlası</p>
       </div>
 
       <!-- 3) Primary Action Card -->
       <button id="btn-home-play" class="cta-card" type="button">
         <div class="cta-card-body">
           <span id="cta-title" class="cta-title">Devam Et</span>
-          <span id="cta-meta" class="cta-meta">Merkez Limanı · 1 Bölge · ♥ 3/3 · ◆ 0</span>
+          <span id="cta-meta" class="cta-meta">Başlangıç Çayırı · 1 Bölge · ♥ 3/3 · ◆ 0</span>
         </div>
         <span class="cta-arrow" aria-hidden="true">▶</span>
       </button>
-      <button id="btn-home-new" class="menu-btn home-new-btn" type="button">Yeni Sefer Başlat</button>
+      <button id="btn-home-new" class="menu-btn home-new-btn" type="button" data-i18n="home.newRun">Yeni Sefer Başlat</button>
 
       <!-- 4) 2-Column Feature Cards -->
       <div class="home-feature-grid">
         <button id="btn-home-atlas" class="feature-card feature-cyan" type="button">
           <span class="feature-icon" aria-hidden="true">🧭</span>
-          <span class="feature-title">Bölgeler / Atlas</span>
+          <span class="feature-title" data-i18n="home.atlas">Bölgeler / Atlas</span>
           <span id="home-atlas-sub" class="feature-sub">1/50 · Başlangıç Çayırı</span>
         </button>
         <button id="btn-home-meta" class="feature-card feature-amber" type="button">
           <span class="feature-icon" aria-hidden="true">✦</span>
-          <span class="feature-title">Yükseltmeler</span>
+          <span class="feature-title" data-i18n="home.upgrades">Yükseltmeler</span>
           <span id="home-meta-sub" class="feature-sub">Sv 0/9 · Bonuslar</span>
         </button>
       </div>
@@ -201,12 +263,12 @@
       <!-- 5) Future Mode Strip -->
       <div class="home-mode-strip">
         <button id="btn-mode-daily" class="mode-strip-btn" type="button">
-          <span>Günlük Bulmaca</span>
-          <span class="soon-pill">Yakında</span>
+          <span data-i18n="home.daily">Günlük Bulmaca</span>
+          <span class="soon-pill" data-i18n="home.soon">Yakında</span>
         </button>
         <button id="btn-mode-free" class="mode-strip-btn" type="button">
-          <span>Serbest Keşif</span>
-          <span class="soon-pill">Yakında</span>
+          <span data-i18n="home.free">Serbest Keşif</span>
+          <span class="soon-pill" data-i18n="home.soon">Yakında</span>
         </button>
       </div>
 
@@ -214,23 +276,23 @@
       <nav class="home-dock" aria-label="Alt menü">
         <button id="btn-home-stats" class="dock-btn" type="button">
           <span class="dock-icon" aria-hidden="true">📊</span>
-          <span class="dock-label">İstatistik</span>
+          <span class="dock-label" data-i18n="dock.stats">İstatistik</span>
         </button>
         <button id="btn-home-achievements" class="dock-btn" type="button">
           <span class="dock-icon" aria-hidden="true">🏆</span>
-          <span class="dock-label">Başarım</span>
+          <span class="dock-label" data-i18n="dock.achievements">Başarım</span>
         </button>
         <button id="btn-home-relics" class="dock-btn" type="button">
           <span class="dock-icon" aria-hidden="true">🛡</span>
-          <span class="dock-label">Yadigar</span>
+          <span class="dock-label" data-i18n="dock.relics">Yadigar</span>
         </button>
         <button id="btn-home-tutorial" class="dock-btn" type="button">
           <span class="dock-icon" aria-hidden="true">?</span>
-          <span class="dock-label">Rehber</span>
+          <span class="dock-label" data-i18n="dock.guide">Rehber</span>
         </button>
         <button id="btn-home-settings" class="dock-btn" type="button">
           <span class="dock-icon" aria-hidden="true">⚙</span>
-          <span class="dock-label">Ayarlar</span>
+          <span class="dock-label" data-i18n="dock.settings">Ayarlar</span>
         </button>
       </nav>
     </div>
