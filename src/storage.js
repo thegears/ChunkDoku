@@ -90,6 +90,10 @@ export function saveGameState(state) {
       ? state.runDiscoveredRegions
       : [],
     canExpand: Boolean(state.canExpand),
+    freeHintsRemaining: Number.isFinite(state.freeHintsRemaining)
+      ? Math.max(0, Math.floor(state.freeHintsRemaining))
+      : 1,
+    hintsUsed: Number.isFinite(state.hintsUsed) ? Math.max(0, Math.floor(state.hintsUsed)) : 0,
     relics: Array.isArray(state.relics) ? state.relics.slice(0, 3) : [],
     shieldReady: Boolean(state.shieldReady),
     gameOver: Boolean(state.gameOver),

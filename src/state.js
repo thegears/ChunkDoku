@@ -57,6 +57,8 @@ export function createGameState() {
     runMetaEarned: 0,
     runDiscoveredRegions: [],
     canExpand: false, // 1 expansion token granted per solved board
+    freeHintsRemaining: 1, // 1 free hint per run
+    hintsUsed: 0,
     relics: [], // equipped relic IDs (max 3)
     shieldReady: false,
     gameOver: false,
@@ -94,13 +96,6 @@ export function createGameState() {
   function addRelic(id) {
     if (!RELIC_BY_ID[id]) return { ok: false, reason: "invalid" };
     if (state.relics.includes(id)) {
-      // Extra Life can still grant immediate HP even if already held
-      if (id === "extra_life") {
-        state.maxHp += 1;
-        state.hp += 1;
-        saveGameState(state);
-        return { ok: true, id, replaced: null, stacked: true };
-      }
       return { ok: false, reason: "duplicate" };
     }
 
@@ -111,13 +106,61 @@ export function createGameState() {
     state.relics.push(id);
 
     if (id === "shield") state.shieldReady = true;
-    if (id === "extra_life") {
-      state.maxHp += 1;
-      state.hp += 1;
-    }
 
     saveGameState(state);
     return { ok: true, id, replaced, stacked: false };
+  }
+
+  function getHintCost() {
+    if (state.freeHintsRemaining > 0) return 0;
+    let chunksCleared = 0;
+    for (const c of state.chunks.values()) if (c.solved) chunksCleared++;
+    const raw = Math.round((25 + state.hintsUsed * 15) * (1 + chunksCleared * 0.12));
+    return hasRelic("sage_lens") ? Math.round(raw * 0.7) : raw;
+  }
+
+  function useHint() {
+    if (state.gameOver) return { ok: false, reason: "gameover" };
+
+    // Choose selected empty cell if valid, otherwise pick a random empty cell in active chunk
+    let target = null;
+    if (state.selected) {
+      const sc = getCell(state.selected.gx, state.selected.gy);
+      if (sc && !sc.fixed && sc.value === 0) {
+        target = { gx: state.selected.gx, gy: state.selected.gy };
+      }
+    }
+    if (!target) {
+      const active = getActiveChunk();
+      const x0 = active.cx * STEP;
+      const y0 = active.cy * STEP;
+      const pool = [];
+      for (let r = 0; r < CHUNK_SIZE; r++) {
+        for (let c = 0; c < CHUNK_SIZE; c++) {
+          const cell = getCell(x0 + c, y0 + r);
+          if (cell && !cell.fixed && cell.value === 0) {
+            pool.push({ gx: x0 + c, gy: y0 + r });
+          }
+        }
+      }
+      if (pool.length === 0) return { ok: false, reason: "none" };
+      target = pool[Math.floor(Math.random() * pool.length)];
+    }
+
+    const usedFree = state.freeHintsRemaining > 0;
+    const cost = getHintCost();
+    if (!usedFree && state.energy < cost) {
+      return { ok: false, reason: "funds", cost };
+    }
+
+    if (usedFree) state.freeHintsRemaining -= 1;
+    else state.energy -= cost;
+    state.hintsUsed += 1;
+
+    const cell = getCell(target.gx, target.gy);
+    state.selected = target;
+    const moveResult = setValue(target.gx, target.gy, cell.solution);
+    return { ok: true, usedFree, cost, gx: target.gx, gy: target.gy, moveResult };
   }
 
   function applyRadarToChunk(chunk) {
@@ -490,7 +533,8 @@ export function createGameState() {
         const src = chunk.isBoss ? "boss" : chunk.tier || "standard";
         if (tierRank[src] > tierRank[rewardSourceTier]) rewardSourceTier = src;
         const rawBonus = chunk.isBoss ? Math.max(150, tierCfg.reward) : tierCfg.reward;
-        const bonus = Math.round(rawBonus * metaBonuses.rewardMult);
+        const relicRewardMult = hasRelic("sage_lens") ? 1.25 : 1;
+        const bonus = Math.round(rawBonus * metaBonuses.rewardMult * relicRewardMult);
         state.energy += bonus;
         reward += bonus;
         metaEarned += metaByTier[src] || 15;
@@ -584,6 +628,8 @@ export function createGameState() {
     state.runMetaEarned = 0;
     state.runDiscoveredRegions = [];
     state.canExpand = false;
+    state.freeHintsRemaining = 1;
+    state.hintsUsed = 0;
     state.relics = [];
     state.shieldReady = metaBonuses.startsWithShield;
     state.gameOver = false;
@@ -669,8 +715,17 @@ export function createGameState() {
         typeof saved.canExpand === "boolean"
           ? saved.canExpand
           : Array.from(state.chunks.values()).every((c) => c.solved);
+      state.freeHintsRemaining = Number.isFinite(saved.freeHintsRemaining)
+        ? Math.max(0, Math.floor(saved.freeHintsRemaining))
+        : 1;
+      state.hintsUsed = Number.isFinite(saved.hintsUsed)
+        ? Math.max(0, Math.floor(saved.hintsUsed))
+        : 0;
       state.relics = Array.isArray(saved.relics)
-        ? saved.relics.filter((id) => RELIC_BY_ID[id]).slice(0, MAX_RELIC_SLOTS)
+        ? saved.relics
+            .map((id) => (id === "extra_life" ? "sage_lens" : id))
+            .filter((id) => RELIC_BY_ID[id])
+            .slice(0, MAX_RELIC_SLOTS)
         : [];
       state.shieldReady = Boolean(saved.shieldReady);
       state.gameOver = Boolean(saved.gameOver);
@@ -748,6 +803,8 @@ export function createGameState() {
     addChunk,
     hasRelic,
     addRelic,
+    getHintCost,
+    useHint,
     getNeighborPreviewSlots,
     getUnlockedSlots,
     setValue,

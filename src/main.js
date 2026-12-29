@@ -25,6 +25,7 @@ const btnUndo = document.getElementById("btn-undo");
 const btnPause = document.getElementById("btn-pause");
 const btnNew = document.getElementById("btn-new");
 const btnNotes = document.getElementById("btn-notes");
+const btnHint = document.getElementById("btn-hint");
 const btnErase = document.getElementById("btn-erase");
 const numButtons = document.querySelectorAll(".num-btn");
 
@@ -87,6 +88,18 @@ function updateHud() {
   }
   btnNotes.classList.toggle("is-active", game.state.noteMode);
   btnNotes.setAttribute("aria-pressed", String(game.state.noteMode));
+
+  if (btnHint) {
+    const l = lang();
+    const cost = game.getHintCost();
+    const isFree = game.state.freeHintsRemaining > 0;
+    const canAfford = isFree || game.state.energy >= cost;
+    btnHint.textContent = isFree
+      ? t(l, "hint.free", { n: game.state.freeHintsRemaining })
+      : t(l, "hint.paid", { cost });
+    btnHint.classList.toggle("is-unaffordable", !canAfford);
+    btnHint.setAttribute("aria-disabled", String(!canAfford));
+  }
 
   // Auto-dim completed 9/9 digits on keypad when setting is enabled
   const completed =
@@ -291,6 +304,43 @@ function handleToggleNotes() {
   updateHud();
 }
 
+function handleHint() {
+  if (modals.isBlocked()) return;
+  const l = lang();
+  const res = game.useHint();
+  if (!res.ok) {
+    if (res.reason === "funds") {
+      playSfx("wrong", game.state.settings);
+      triggerHaptic("wrong", game.state.settings);
+      showToast(t(l, "toast.hintNoFunds", { cost: res.cost }));
+    } else if (res.reason === "none") {
+      showToast(t(l, "toast.hintNone"));
+    }
+    return;
+  }
+
+  playSfx("correct", game.state.settings);
+  triggerHaptic("tap", game.state.settings);
+  renderer.triggerCellPop(res.gx, res.gy, "#fbbf24");
+  const mr = res.moveResult;
+  if (mr?.newlySolved?.length > 0) {
+    playSfx("chunk", game.state.settings);
+    triggerHaptic("chunk", game.state.settings);
+    for (const chunk of mr.newlySolved) {
+      renderer.triggerBurstAtChunk(chunk.cx, chunk.cy, chunk.isBoss ? "#fbbf24" : "#34d399", 18);
+      for (const [dx, dy] of NEIGHBOR_DIRS) {
+        renderer.triggerFogClear(chunk.cx + dx, chunk.cy + dy);
+      }
+    }
+  }
+  showToast(res.usedFree ? t(l, "toast.hintFree") : t(l, "toast.hintPaid", { cost: res.cost }));
+  refresh();
+
+  if (mr?.offerRelic) {
+    modals.openRelicChoice(mr.rewardSourceTier);
+  }
+}
+
 function handleCenter() {
   const active = game.getActiveChunk();
   camera.animateToChunk(active.cx, active.cy, {
@@ -352,6 +402,7 @@ btnUndo.addEventListener("click", handleUndo);
 btnPause.addEventListener("click", () => modals.openPause());
 btnNew.addEventListener("click", handleNewGame);
 btnNotes.addEventListener("click", handleToggleNotes);
+btnHint?.addEventListener("click", handleHint);
 btnErase.addEventListener("click", () => handleNumberInput(0));
 
 for (const btn of numButtons) {

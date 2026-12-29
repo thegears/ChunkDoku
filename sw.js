@@ -1,4 +1,4 @@
-const CACHE_VERSION = "chunkdoku-pwa-v1";
+const CACHE_VERSION = "chunkdoku-pwa-v2";
 
 const APP_SHELL = [
   "./",

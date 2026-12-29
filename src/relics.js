@@ -46,11 +46,11 @@ export const RELICS = [
     desc: "Her yeni parçadaki ilk yanlış hamlede can gitmez. Yeni parçada yenilenir.",
   },
   {
-    id: "extra_life",
-    name: "Yedek Can",
-    icon: "💗",
+    id: "sage_lens",
+    name: "Bilge Merceği",
+    icon: "🔍",
     rarity: "legendary",
-    desc: "Alındığında mevcut cana ve maksimum cana +1 ekler.",
+    desc: "İpucu maliyetlerini %30 düşürür ve parça ödüllerini %25 artırır.",
   },
 ];
 
