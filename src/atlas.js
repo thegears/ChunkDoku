@@ -1,0 +1,379 @@
+const ATLAS_TILE = 380;
+
+function hash2d(tx, ty, i) {
+  let n = Math.imul(tx, 374761393) + Math.imul(ty, 668265263) + Math.imul(i, 1442695041);
+  n = (n ^ (n >>> 13)) >>> 0;
+  n = Math.imul(n, 1274126177) >>> 0;
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
+}
+
+function getInkColor(themeName, alpha) {
+  if (themeName === "light") return `rgba(30, 58, 95, ${alpha.toFixed(3)})`;
+  if (themeName === "ocean") return `rgba(125, 211, 252, ${alpha.toFixed(3)})`;
+  return `rgba(148, 184, 224, ${alpha.toFixed(3)})`;
+}
+
+function getAccentInk(themeName, alpha) {
+  if (themeName === "light") return `rgba(37, 99, 235, ${alpha.toFixed(3)})`;
+  if (themeName === "ocean") return `rgba(45, 212, 191, ${alpha.toFixed(3)})`;
+  return `rgba(96, 165, 250, ${alpha.toFixed(3)})`;
+}
+
+function drawMountains(ctx, x, y, s, stroke, fill) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = fill;
+  ctx.strokeStyle = stroke;
+  ctx.lineWidth = 1.4;
+
+  // Back ridge
+  ctx.beginPath();
+  ctx.moveTo(-s * 0.9, s * 0.45);
+  ctx.lineTo(-s * 0.35, -s * 0.45);
+  ctx.lineTo(s * 0.1, s * 0.15);
+  ctx.lineTo(s * 0.5, -s * 0.3);
+  ctx.lineTo(s * 0.95, s * 0.45);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Center peak highlight
+  ctx.beginPath();
+  ctx.moveTo(-s * 0.48, s * 0.45);
+  ctx.lineTo(0, -s * 0.72);
+  ctx.lineTo(s * 0.48, s * 0.45);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Snowline crease
+  ctx.beginPath();
+  ctx.moveTo(-s * 0.18, -s * 0.2);
+  ctx.lineTo(0, -s * 0.72);
+  ctx.lineTo(s * 0.1, -s * 0.05);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawRuinsTower(ctx, x, y, s, stroke, fill) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = fill;
+  ctx.strokeStyle = stroke;
+  ctx.lineWidth = 1.3;
+
+  // Stepped tower silhouette
+  ctx.beginPath();
+  ctx.moveTo(-s * 0.36, s * 0.65);
+  ctx.lineTo(-s * 0.28, -s * 0.15);
+  ctx.lineTo(-s * 0.18, -s * 0.15);
+  ctx.lineTo(-s * 0.18, -s * 0.62);
+  ctx.lineTo(0, -s * 0.85);
+  ctx.lineTo(s * 0.18, -s * 0.62);
+  ctx.lineTo(s * 0.18, -s * 0.1);
+  ctx.lineTo(s * 0.28, -s * 0.1);
+  ctx.lineTo(s * 0.36, s * 0.65);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Broken side arch
+  ctx.beginPath();
+  ctx.moveTo(s * 0.36, s * 0.65);
+  ctx.lineTo(s * 0.64, s * 0.65);
+  ctx.lineTo(s * 0.56, s * 0.18);
+  ctx.lineTo(s * 0.34, s * 0.28);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawCompassRose(ctx, x, y, s, stroke, accent) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.strokeStyle = stroke;
+  ctx.lineWidth = 1.2;
+
+  ctx.beginPath();
+  ctx.arc(0, 0, s * 0.72, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(0, 0, s * 0.56, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // 4 major + 4 minor points
+  for (let i = 0; i < 8; i++) {
+    const a = (i * Math.PI) / 4;
+    const len = i % 2 === 0 ? s * 0.92 : s * 0.52;
+    const w = i % 2 === 0 ? s * 0.14 : s * 0.08;
+    ctx.save();
+    ctx.rotate(a);
+    ctx.fillStyle = i % 2 === 0 ? accent : stroke;
+    ctx.beginPath();
+    ctx.moveTo(0, -len);
+    ctx.lineTo(w, 0);
+    ctx.lineTo(0, len * 0.12);
+    ctx.lineTo(-w, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+function drawDragonSerpent(ctx, x, y, s, stroke, fill) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.strokeStyle = stroke;
+  ctx.fillStyle = fill;
+  ctx.lineWidth = 2.1;
+  ctx.lineCap = "round";
+
+  // Curved S-shaped sea serpent / dragon body
+  ctx.beginPath();
+  ctx.moveTo(-s * 0.95, s * 0.25);
+  ctx.bezierCurveTo(-s * 0.55, -s * 0.65, -s * 0.1, s * 0.75, s * 0.4, -s * 0.25);
+  ctx.bezierCurveTo(s * 0.62, -s * 0.65, s * 0.9, -s * 0.35, s * 0.98, -s * 0.1);
+  ctx.stroke();
+
+  // Dorsal fin crests
+  for (let i = -2; i <= 2; i++) {
+    const fx = i * s * 0.28;
+    const fy = Math.sin(i * 1.1) * s * 0.22 - s * 0.08;
+    ctx.beginPath();
+    ctx.moveTo(fx - 4, fy);
+    ctx.lineTo(fx + 2, fy - s * 0.18);
+    ctx.lineTo(fx + 8, fy + 2);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Head crest
+  ctx.beginPath();
+  ctx.arc(s * 0.94, -s * 0.12, s * 0.14, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawFloatingIsland(ctx, x, y, s, stroke, fill) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = fill;
+  ctx.strokeStyle = stroke;
+  ctx.lineWidth = 1.3;
+
+  // Flat top plateau + tapered rocky underside
+  ctx.beginPath();
+  ctx.moveTo(-s * 0.78, -s * 0.12);
+  ctx.quadraticCurveTo(0, -s * 0.32, s * 0.78, -s * 0.12);
+  ctx.lineTo(s * 0.42, s * 0.22);
+  ctx.lineTo(s * 0.08, s * 0.66);
+  ctx.lineTo(-s * 0.26, s * 0.28);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Tiny drifting rock shards below
+  ctx.beginPath();
+  ctx.arc(-s * 0.28, s * 0.56, s * 0.08, 0, Math.PI * 2);
+  ctx.arc(s * 0.26, s * 0.48, s * 0.06, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawDashedRoute(ctx, tx, ty, stroke) {
+  if (hash2d(tx, ty, 77) < 0.48) return;
+  const x1 = (tx + 0.15 + hash2d(tx, ty, 11) * 0.3) * ATLAS_TILE;
+  const y1 = (ty + 0.2 + hash2d(tx, ty, 12) * 0.6) * ATLAS_TILE;
+  const x2 = x1 + (0.65 + hash2d(tx, ty, 13) * 0.45) * ATLAS_TILE;
+  const y2 = y1 + (-0.4 + hash2d(tx, ty, 14) * 0.8) * ATLAS_TILE;
+  const cx = (x1 + x2) / 2;
+  const cy = (y1 + y2) / 2 + (hash2d(tx, ty, 15) - 0.5) * 140;
+
+  ctx.save();
+  ctx.strokeStyle = stroke;
+  ctx.lineWidth = 1.4;
+  ctx.setLineDash([7, 8]);
+  ctx.beginPath();
+  ctx.moveTo(x1, y1);
+  ctx.quadraticCurveTo(cx, cy, x2, y2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Tiny 'x' waypoint marker at destination
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(x2 - 5, y2 - 5);
+  ctx.lineTo(x2 + 5, y2 + 5);
+  ctx.moveTo(x2 + 5, y2 - 5);
+  ctx.lineTo(x2 - 5, y2 + 5);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/**
+ * Draws deterministic fantasy cartography silhouettes onto the fog mask context
+ * BEFORE destination-out cutouts so open chunks cleanly reveal through them.
+ */
+export function drawAtlasLandmarks(fctx, bounds, themeName) {
+  const minTX = Math.floor(bounds.minX / ATLAS_TILE) - 1;
+  const maxTX = Math.floor(bounds.maxX / ATLAS_TILE) + 1;
+  const minTY = Math.floor(bounds.minY / ATLAS_TILE) - 1;
+  const maxTY = Math.floor(bounds.maxY / ATLAS_TILE) + 1;
+
+  for (let tx = minTX; tx <= maxTX; tx++) {
+    for (let ty = minTY; ty <= maxTY; ty++) {
+      // Sparse deterministic distribution
+      const presence = hash2d(tx, ty, 1);
+      drawDashedRoute(fctx, tx, ty, getInkColor(themeName, 0.16));
+      if (presence < 0.28) continue;
+
+      const x = (tx + 0.18 + hash2d(tx, ty, 2) * 0.64) * ATLAS_TILE;
+      const y = (ty + 0.18 + hash2d(tx, ty, 3) * 0.64) * ATLAS_TILE;
+      const s = 48 + hash2d(tx, ty, 4) * 44;
+      const alpha = 0.16 + hash2d(tx, ty, 5) * 0.12;
+      const stroke = getInkColor(themeName, alpha);
+      const fill = getInkColor(themeName, alpha * 0.42);
+      const accent = getAccentInk(themeName, alpha * 0.9);
+      const kind = Math.floor(hash2d(tx, ty, 6) * 5);
+
+      if (kind === 0) drawMountains(fctx, x, y, s, stroke, fill);
+      else if (kind === 1) drawRuinsTower(fctx, x, y, s, stroke, fill);
+      else if (kind === 2) drawCompassRose(fctx, x, y, s * 0.85, stroke, accent);
+      else if (kind === 3) drawDragonSerpent(fctx, x, y, s * 0.95, stroke, fill);
+      else drawFloatingIsland(fctx, x, y, s * 0.85, stroke, fill);
+    }
+  }
+}
+
+/**
+ * Tier-specific decorative corner seals/runes for opened chunks and '+' slots.
+ */
+export function drawTierFrameDecorations(ctx, wx0, wy0, size, tier, isBoss, color, now, reduceMotion) {
+  ctx.save();
+  const corners = [
+    [wx0, wy0, 1, 1],
+    [wx0 + size, wy0, -1, 1],
+    [wx0, wy0 + size, 1, -1],
+    [wx0 + size, wy0 + size, -1, -1],
+  ];
+
+  if (isBoss) {
+    // Slow pulsing crimson/violet aura on Boss chunks (disabled on reduced motion)
+    const pulse = reduceMotion ? 0.55 : 0.45 + Math.sin(now / 650) * 0.35;
+    ctx.strokeStyle = `rgba(244, 63, 94, ${(0.35 + pulse * 0.35).toFixed(3)})`;
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(wx0 - 6, wy0 - 6, size + 12, size + 12);
+
+    // Angular dragon-crest corner brackets
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 3;
+    for (const [cx, cy, sx, sy] of corners) {
+      ctx.beginPath();
+      ctx.moveTo(cx + sx * 24, cy - sy * 5);
+      ctx.lineTo(cx - sx * 5, cy - sy * 5);
+      ctx.lineTo(cx - sx * 5, cy + sy * 24);
+      ctx.stroke();
+
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(cx - sx * 5, cy - sy * 5);
+      ctx.lineTo(cx + sx * 6, cy - sy * 5);
+      ctx.lineTo(cx - sx * 5, cy + sy * 6);
+      ctx.closePath();
+      ctx.fill();
+    }
+  } else if (tier === "elite") {
+    // Purple/crimson stone rune corner notches
+    const pulse = reduceMotion ? 0.4 : 0.3 + Math.sin(now / 900) * 0.25;
+    ctx.strokeStyle = `rgba(192, 132, 252, ${pulse.toFixed(3)})`;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(wx0 - 4, wy0 - 4, size + 8, size + 8);
+
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2.2;
+    for (const [cx, cy, sx, sy] of corners) {
+      ctx.beginPath();
+      ctx.moveTo(cx - sx * 3, cy + sy * 16);
+      ctx.lineTo(cx - sx * 3, cy - sy * 3);
+      ctx.lineTo(cx + sx * 16, cy - sy * 3);
+      ctx.stroke();
+    }
+  } else if (tier === "risky") {
+    // Sharp amber diagonal rune seal chevrons
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2.2;
+    for (const [cx, cy, sx, sy] of corners) {
+      ctx.beginPath();
+      ctx.moveTo(cx + sx * 16, cy - sy * 3);
+      ctx.lineTo(cx - sx * 3, cy + sy * 16);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(cx + sx * 8, cy - sy * 3);
+      ctx.lineTo(cx - sx * 3, cy + sy * 8);
+      ctx.stroke();
+    }
+  } else {
+    // Standard: crisp delicate compass tick corners
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.6;
+    for (const [cx, cy, sx, sy] of corners) {
+      ctx.beginPath();
+      ctx.moveTo(cx + sx * 12, cy - sy * 4);
+      ctx.lineTo(cx - sx * 4, cy - sy * 4);
+      ctx.lineTo(cx - sx * 4, cy + sy * 12);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
+const AMBIENT_COUNT = 26;
+const AMBIENT_SEEDS = Array.from({ length: AMBIENT_COUNT }, (_, i) => ({
+  x: hash2d(i, 7, 1),
+  y: hash2d(i, 13, 2),
+  speed: 0.004 + hash2d(i, 19, 3) * 0.009,
+  phase: hash2d(i, 23, 4) * Math.PI * 2,
+  size: 1.1 + hash2d(i, 29, 5) * 1.9,
+  warm: i % 5 === 0,
+}));
+
+/**
+ * Screen-space subtle ambient dust/ember/star motes + edge vignette.
+ */
+export function drawScreenAtmosphere(ctx, width, height, themeName, now, reduceMotion) {
+  ctx.save();
+
+  // Ambient slowly drifting motes
+  if (!reduceMotion && themeName !== "light") {
+    const t = now * 0.001;
+    for (const p of AMBIENT_SEEDS) {
+      const px = ((p.x + t * p.speed * 0.3) % 1) * width;
+      const py = ((p.y - t * p.speed + 10) % 1) * height;
+      const twinkle = 0.14 + (0.5 + 0.5 * Math.sin(t * 1.4 + p.phase)) * 0.24;
+      ctx.fillStyle = p.warm
+        ? `rgba(251, 191, 36, ${twinkle.toFixed(3)})`
+        : `rgba(148, 197, 255, ${(twinkle * 0.85).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(px, py, p.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Soft vignette framing the atlas table
+  const edgeAlpha = themeName === "light" ? 0.12 : 0.42;
+  const grad = ctx.createRadialGradient(
+    width / 2,
+    height / 2,
+    Math.min(width, height) * 0.32,
+    width / 2,
+    height / 2,
+    Math.max(width, height) * 0.74
+  );
+  grad.addColorStop(0, "rgba(0, 0, 0, 0)");
+  grad.addColorStop(1, `rgba(2, 6, 14, ${edgeAlpha})`);
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, width, height);
+
+  ctx.restore();
+}

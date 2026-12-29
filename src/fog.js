@@ -1,3 +1,4 @@
+import { drawAtlasLandmarks } from "./atlas.js";
 import { CELL_SIZE, CHUNK_SIZE, STEP } from "./constants.js";
 
 const DISSIPATE_MS = 680; // 0.5–0.8s smooth cloud scatter
@@ -173,6 +174,9 @@ export function createFogRenderer() {
         }
       }
     }
+
+    // 2.5) Subtle fantasy cartography silhouettes peeking through the unexplored fog
+    drawAtlasLandmarks(fctx, bounds, themeName);
 
     // 3) Punch soft feathered radial cutouts around open chunks and unlocked gateways
     fctx.globalCompositeOperation = "destination-out";

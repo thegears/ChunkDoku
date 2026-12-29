@@ -1,3 +1,4 @@
+import { drawScreenAtmosphere, drawTierFrameDecorations } from "./atlas.js";
 import { BOX_SIZE, CELL_SIZE, CHUNK_SIZE, NEIGHBOR_DIRS, STEP, THEMES, ZONE_TIERS } from "./constants.js";
 import { createFogRenderer } from "./fog.js";
 import { createFxManager } from "./fx.js";
@@ -133,7 +134,7 @@ export function createRenderer(canvas, camera, game) {
     }
   }
 
-  function drawNeighborSlot(slot, colors) {
+  function drawNeighborSlot(slot, colors, now, reduceMotion) {
     const size = CHUNK_SIZE * CELL_SIZE;
     const x0 = slot.cx * STEP * CELL_SIZE;
     const y0 = slot.cy * STEP * CELL_SIZE;
@@ -208,6 +209,18 @@ export function createRenderer(canvas, camera, game) {
       ctx.fillStyle = tierCfg.badgeText;
       ctx.font = "800 11px -apple-system, BlinkMacSystemFont, sans-serif";
       ctx.fillText(label, cx, by + bh / 2 + 0.5);
+
+      drawTierFrameDecorations(
+        ctx,
+        x0,
+        y0,
+        size,
+        slot.tier || "standard",
+        false,
+        tierCfg.border,
+        now,
+        reduceMotion
+      );
     } else if (camera.cam.zoom >= 0.35) {
       ctx.beginPath();
       ctx.arc(cx, cy, 24, 0, Math.PI * 2);
@@ -427,6 +440,13 @@ export function createRenderer(canvas, camera, game) {
     }
     ctx.stroke();
 
+    // Subtle inner depth shadow so active chunks look engraved, not flat boxes
+    const innerTop = ctx.createLinearGradient(wx0, wy0, wx0, wy0 + 18);
+    innerTop.addColorStop(0, "rgba(0, 0, 0, 0.22)");
+    innerTop.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = innerTop;
+    ctx.fillRect(wx0, wy0, size, 18);
+
     // Outer chunk border
     ctx.strokeStyle = chunk.solved
       ? colors.solvedBorder
@@ -438,13 +458,34 @@ export function createRenderer(canvas, camera, game) {
     ctx.lineWidth = isBoss ? 3.8 : tier === "standard" ? 3 : 3.4;
     ctx.strokeRect(wx0, wy0, size, size);
 
+    // Tier-specific decorative corner runes / compass ticks / boss pulse aura
+    drawTierFrameDecorations(
+      ctx,
+      wx0,
+      wy0,
+      size,
+      tier,
+      isBoss,
+      isBoss ? colors.bossBorder : tierCfg.border,
+      now,
+      reduceMotion
+    );
+
     // Highlight the 4 shared 3x3 corner bridge boxes
     drawCornerBridges(chunk, wx0, wy0, colors);
 
     if (isBoss) {
-      drawChunkBadge(wx0, wy0, size, "★ BOSS", colors.bossBorder, colors.bossGlow, colors.bossBadgeText);
+      drawChunkBadge(wx0, wy0, size, "♛ BOSS", colors.bossBorder, colors.bossGlow, colors.bossBadgeText);
     } else if (tier !== "standard") {
-      drawChunkBadge(wx0, wy0, size, tierCfg.badge, tierCfg.border, tierCfg.glow, tierCfg.badgeText);
+      drawChunkBadge(
+        wx0,
+        wy0,
+        size,
+        tier === "elite" ? "◈ YADİGAR" : tierCfg.badge,
+        tierCfg.border,
+        tierCfg.glow,
+        tierCfg.badgeText
+      );
     }
   }
 
@@ -478,7 +519,7 @@ export function createRenderer(canvas, camera, game) {
         maxY: slot.cy * STEP * CELL_SIZE + size,
       };
       if (intersects(bounds, slotBox)) {
-        drawNeighborSlot(slot, colors);
+        drawNeighborSlot(slot, colors, now, reduceMotion);
       }
     }
 
@@ -501,7 +542,7 @@ export function createRenderer(canvas, camera, game) {
         maxY: slot.cy * STEP * CELL_SIZE + size,
       };
       if (intersects(bounds, slotBox)) {
-        drawNeighborSlot(slot, colors);
+        drawNeighborSlot(slot, colors, now, reduceMotion);
       }
     }
 
@@ -533,9 +574,13 @@ export function createRenderer(canvas, camera, game) {
 
     ctx.restore();
 
+    // Screen-space ambient dust/ember motes and atmospheric vignette
+    drawScreenAtmosphere(ctx, width, height, themeName, now, reduceMotion);
+
     const flash = game.state.lastErrorFlash;
     const flashActive = Boolean(flash && now - flash.at < 360);
-    return flashActive || fog.hasActiveAnimations(now) || fx.hasActiveFx(now);
+    const ambientLive = !reduceMotion && themeName !== "light";
+    return ambientLive || flashActive || fog.hasActiveAnimations(now) || fx.hasActiveFx(now);
   }
 
   return {
