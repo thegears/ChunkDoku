@@ -37,6 +37,7 @@ export function saveGameState(state) {
     cx: c.cx,
     cy: c.cy,
     index: c.index || 1,
+    tier: c.tier || "standard",
     isBoss: Boolean(c.isBoss),
     solved: Boolean(c.solved),
     solvedAt: c.solvedAt || 0,

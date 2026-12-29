@@ -15,10 +15,53 @@ export const TAP_THRESHOLD = 6; // px
 export const MIN_ZOOM = 0.28;
 export const MAX_ZOOM = 2.6;
 export const DEFAULT_CLUES_TO_REMOVE = 42;
-export const BOSS_CLUES_TO_REMOVE = 50;
+export const BOSS_CLUES_TO_REMOVE = 54;
 export const BOSS_EVERY = 5;
 export const TRANSITION_FAILSAFE_MS = 800;
 export const DEFAULT_MAX_HP = 3;
+
+export const ZONE_TIERS = {
+  standard: {
+    id: "standard",
+    label: "Standart",
+    badge: "1x",
+    cluesToRemove: 42,
+    reward: 50,
+    relicChance: 0.5,
+    border: "#38bdf8",
+    glow: "rgba(56, 189, 248, 0.24)",
+    ghostBg: "rgba(56, 189, 248, 0.08)",
+    ghostBgHover: "rgba(56, 189, 248, 0.18)",
+    badgeText: "#0d1117",
+  },
+  risky: {
+    id: "risky",
+    label: "Riskli",
+    badge: "2x",
+    cluesToRemove: 50,
+    reward: 100,
+    relicChance: 0.82,
+    border: "#f59e0b",
+    glow: "rgba(245, 158, 11, 0.30)",
+    ghostBg: "rgba(245, 158, 11, 0.09)",
+    ghostBgHover: "rgba(245, 158, 11, 0.20)",
+    badgeText: "#0d1117",
+  },
+  elite: {
+    id: "elite",
+    label: "Elit",
+    badge: "Yadigar",
+    cluesToRemove: 55,
+    reward: 150,
+    relicChance: 1.0,
+    border: "#c084fc",
+    accentBorder: "#f43f5e",
+    glow: "rgba(192, 132, 252, 0.34)",
+    ghostBg: "rgba(244, 63, 94, 0.10)",
+    ghostBgHover: "rgba(192, 132, 252, 0.22)",
+    badgeText: "#0d1117",
+  },
+};
 
 export const STORAGE_KEYS = {
   progress: "chunkdoku_save_v1",

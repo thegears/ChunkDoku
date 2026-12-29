@@ -1,4 +1,4 @@
-import { BOX_SIZE, CELL_SIZE, CHUNK_SIZE, NEIGHBOR_DIRS, STEP, THEMES } from "./constants.js";
+import { BOX_SIZE, CELL_SIZE, CHUNK_SIZE, NEIGHBOR_DIRS, STEP, THEMES, ZONE_TIERS } from "./constants.js";
 import { createFogRenderer } from "./fog.js";
 import { getCellCandidates } from "./relics.js";
 
@@ -116,12 +116,14 @@ export function createRenderer(canvas, camera, game) {
       game.state.hoveredSlot.cx === slot.cx &&
       game.state.hoveredSlot.cy === slot.cy;
 
+    const tierCfg = ZONE_TIERS[slot.tier] || ZONE_TIERS.standard;
+
     ctx.save();
     if (slot.unlocked) {
-      ctx.shadowColor = colors.ghostBorder;
-      ctx.shadowBlur = isHovered ? 24 : 14;
-      ctx.fillStyle = isHovered ? colors.ghostBgHover : colors.ghostBg;
-      ctx.strokeStyle = colors.ghostBorder;
+      ctx.shadowColor = tierCfg.glow;
+      ctx.shadowBlur = isHovered ? 26 : 16;
+      ctx.fillStyle = isHovered ? tierCfg.ghostBgHover : tierCfg.ghostBg;
+      ctx.strokeStyle = tierCfg.border;
     } else {
       ctx.fillStyle = colors.lockedBg;
       ctx.strokeStyle = colors.lockedBorder;
@@ -153,18 +155,32 @@ export function createRenderer(canvas, camera, game) {
 
     if (slot.unlocked) {
       ctx.beginPath();
-      ctx.arc(cx, cy, 30, 0, Math.PI * 2);
-      ctx.fillStyle = isHovered ? colors.selectedBg : colors.chunkBg;
+      ctx.arc(cx, cy - 8, 28, 0, Math.PI * 2);
+      ctx.fillStyle = isHovered ? tierCfg.ghostBgHover : colors.chunkBg;
       ctx.fill();
-      ctx.lineWidth = 2.2 / camera.cam.zoom;
-      ctx.strokeStyle = colors.ghostText;
+      ctx.lineWidth = 2.4 / camera.cam.zoom;
+      ctx.strokeStyle = tierCfg.border;
       ctx.stroke();
 
-      ctx.fillStyle = colors.ghostText;
-      ctx.font = "700 34px -apple-system, BlinkMacSystemFont, sans-serif";
+      ctx.fillStyle = tierCfg.border;
+      ctx.font = "700 32px -apple-system, BlinkMacSystemFont, sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText("+", cx, cy + 1);
+      ctx.fillText("+", cx, cy - 7);
+
+      // Compact tier multiplier/reward pill ('1x', '2x', 'Yadigar')
+      const label = tierCfg.badge;
+      const bw = Math.max(46, label.length * 9 + 18);
+      const bh = 22;
+      const bx = cx - bw / 2;
+      const by = cy + 28;
+      ctx.fillStyle = tierCfg.border;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, bw, bh, 999);
+      ctx.fill();
+      ctx.fillStyle = tierCfg.badgeText;
+      ctx.font = "800 11px -apple-system, BlinkMacSystemFont, sans-serif";
+      ctx.fillText(label, cx, by + bh / 2 + 0.5);
     } else if (camera.cam.zoom >= 0.35) {
       ctx.beginPath();
       ctx.arc(cx, cy, 24, 0, Math.PI * 2);
@@ -222,26 +238,26 @@ export function createRenderer(canvas, camera, game) {
     ctx.restore();
   }
 
-  function drawBossBadge(wx0, wy0, size, colors) {
-    const bw = 92;
+  function drawChunkBadge(wx0, wy0, size, text, bgColor, glowColor, textColor) {
+    const bw = Math.max(66, text.length * 8.5 + 22);
     const bh = 22;
     const bx = wx0 + size / 2 - bw / 2;
     const by = wy0 - bh / 2;
 
     ctx.save();
-    ctx.fillStyle = colors.bossBorder;
-    ctx.shadowColor = colors.bossGlow;
+    ctx.fillStyle = bgColor;
+    ctx.shadowColor = glowColor;
     ctx.shadowBlur = 12;
     ctx.beginPath();
     ctx.roundRect(bx, by, bw, bh, 999);
     ctx.fill();
     ctx.shadowBlur = 0;
 
-    ctx.fillStyle = colors.bossBadgeText;
+    ctx.fillStyle = textColor;
     ctx.font = "800 11px -apple-system, BlinkMacSystemFont, sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText("★ BOSS", wx0 + size / 2, by + bh / 2 + 0.5);
+    ctx.fillText(text, wx0 + size / 2, by + bh / 2 + 0.5);
     ctx.restore();
   }
 
@@ -252,6 +268,8 @@ export function createRenderer(canvas, camera, game) {
     const wx0 = x0 * CELL_SIZE;
     const wy0 = y0 * CELL_SIZE;
     const isBoss = Boolean(chunk.isBoss);
+    const tier = chunk.tier || "standard";
+    const tierCfg = ZONE_TIERS[tier] || ZONE_TIERS.standard;
     const flash = game.state.lastErrorFlash;
     const flashAge = flash ? now - flash.at : Infinity;
     const flashActive = flash && flashAge >= 0 && flashAge < 360;
@@ -265,8 +283,10 @@ export function createRenderer(canvas, camera, game) {
       ? colors.solvedGlow
       : isBoss
         ? colors.bossGlow
-        : colors.chunkGlow;
-    ctx.shadowBlur = chunk.solved || isBoss ? 30 : 24;
+        : tier === "standard"
+          ? colors.chunkGlow
+          : tierCfg.glow;
+    ctx.shadowBlur = chunk.solved || isBoss || tier !== "standard" ? 30 : 24;
     ctx.shadowOffsetY = 6;
     ctx.fillStyle = chunk.solved ? colors.chunkSolvedBg : colors.chunkBg;
     ctx.fillRect(wx0, wy0, size, size);
@@ -376,15 +396,19 @@ export function createRenderer(canvas, camera, game) {
       ? colors.solvedBorder
       : isBoss
         ? colors.bossBorder
-        : colors.chunkBorder;
-    ctx.lineWidth = isBoss ? 3.8 : 3;
+        : tier === "standard"
+          ? colors.chunkBorder
+          : tierCfg.border;
+    ctx.lineWidth = isBoss ? 3.8 : tier === "standard" ? 3 : 3.4;
     ctx.strokeRect(wx0, wy0, size, size);
 
     // Highlight the 4 shared 3x3 corner bridge boxes
     drawCornerBridges(chunk, wx0, wy0, colors);
 
     if (isBoss) {
-      drawBossBadge(wx0, wy0, size, colors);
+      drawChunkBadge(wx0, wy0, size, "★ BOSS", colors.bossBorder, colors.bossGlow, colors.bossBadgeText);
+    } else if (tier !== "standard") {
+      drawChunkBadge(wx0, wy0, size, tierCfg.badge, tierCfg.border, tierCfg.glow, tierCfg.badgeText);
     }
   }
 

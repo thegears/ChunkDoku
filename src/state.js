@@ -3,10 +3,10 @@ import {
   BOSS_EVERY,
   BOX_SIZE,
   CHUNK_SIZE,
-  DEFAULT_CLUES_TO_REMOVE,
   DEFAULT_MAX_HP,
   NEIGHBOR_DIRS,
   STEP,
+  ZONE_TIERS,
 } from "./constants.js";
 import { createEmptyGrid, generateChunkPuzzle } from "./generator.js";
 import { MAX_RELIC_SLOTS, RELIC_BY_ID } from "./relics.js";
@@ -22,6 +22,18 @@ import {
 
 export const chunkKey = (cx, cy) => `${cx},${cy}`;
 export const cellKey = (gx, gy) => `${gx},${gy}`;
+
+export function getSlotTier(cx, cy, nextIndexHint = 0) {
+  if (cx === 0 && cy === 0) return "standard";
+  if (nextIndexHint > 0 && nextIndexHint % BOSS_EVERY === 0) return "elite";
+  let h = Math.imul(cx, 374761393) + Math.imul(cy, 668265263);
+  h = (h ^ (h >>> 13)) >>> 0;
+  h = Math.imul(h, 1274126177) >>> 0;
+  const r = ((h ^ (h >>> 16)) >>> 0) / 4294967295;
+  if (r < 0.5) return "standard";
+  if (r < 0.82) return "risky";
+  return "elite";
+}
 
 export function createGameState() {
   const state = {
@@ -195,7 +207,9 @@ export function createGameState() {
 
     const nextIndex = state.chunks.size + 1;
     const isBoss = nextIndex % BOSS_EVERY === 0;
-    const cluesToRemove = isBoss ? BOSS_CLUES_TO_REMOVE : DEFAULT_CLUES_TO_REMOVE;
+    const tier = isBoss ? "elite" : getSlotTier(cx, cy, nextIndex);
+    const tierCfg = ZONE_TIERS[tier] || ZONE_TIERS.standard;
+    const cluesToRemove = isBoss ? BOSS_CLUES_TO_REMOVE : tierCfg.cluesToRemove;
 
     const generated = generateChunkPuzzle(prefilled, cluesToRemove);
     if (!generated) return { ok: false, reason: "conflict" };
@@ -223,7 +237,7 @@ export function createGameState() {
       }
     }
 
-    const chunk = { cx, cy, index: nextIndex, isBoss, solved: false, solvedAt: 0 };
+    const chunk = { cx, cy, index: nextIndex, tier, isBoss, solved: false, solvedAt: 0 };
     state.chunks.set(cKey, chunk);
     state.lastActiveChunk = { cx, cy };
 
@@ -264,9 +278,10 @@ export function createGameState() {
 
         const cornerSolved = isCornerBridgeSolved(chunk, dx, dy);
         const unlocked = chunk.solved || cornerSolved || state.devPreviewGhosts;
+        const tier = getSlotTier(ncx, ncy, state.chunks.size + 1);
         const prev = slots.get(nKey);
         if (!prev) {
-          slots.set(nKey, { cx: ncx, cy: ncy, key: nKey, unlocked, cornerSolved });
+          slots.set(nKey, { cx: ncx, cy: ncy, key: nKey, unlocked, cornerSolved, tier });
         } else if (unlocked && !prev.unlocked) {
           prev.unlocked = true;
           prev.cornerSolved = prev.cornerSolved || cornerSolved;
@@ -355,14 +370,19 @@ export function createGameState() {
     }
 
     const newlySolved = [];
+    let offerRelic = false;
     for (const chunk of getChunksContainingCell(gx, gy)) {
       if (!chunk.solved && isChunkCorrect(chunk)) {
         chunk.solved = true;
         chunk.solvedAt = performance.now();
         newlySolved.push(chunk);
-        const bonus = chunk.isBoss ? 150 : 50;
+        const tierCfg = ZONE_TIERS[chunk.tier] || ZONE_TIERS.standard;
+        const bonus = chunk.isBoss ? Math.max(150, tierCfg.reward) : tierCfg.reward;
         state.energy += bonus;
         reward += bonus;
+        if (chunk.isBoss || tierCfg.relicChance >= 1 || Math.random() < tierCfg.relicChance) {
+          offerRelic = true;
+        }
         if (chunk.isBoss && chunk.index === BOSS_EVERY && !state.victoryShown) {
           state.victoryShown = true;
           triggerVictory = true;
@@ -393,6 +413,7 @@ export function createGameState() {
       shieldBlocked,
       comboBonus,
       newlySolved,
+      offerRelic,
       reward,
       triggerGameOver,
       triggerVictory,
@@ -463,6 +484,7 @@ export function createGameState() {
           cx: c.cx,
           cy: c.cy,
           index: c.index || state.chunks.size + 1,
+          tier: c.tier || "standard",
           isBoss: Boolean(c.isBoss),
           solved: Boolean(c.solved),
           solvedAt: c.solvedAt || 0,

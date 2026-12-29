@@ -1,5 +1,5 @@
 import { createCamera } from "./camera.js";
-import { NEIGHBOR_DIRS, THEMES } from "./constants.js";
+import { NEIGHBOR_DIRS, THEMES, ZONE_TIERS } from "./constants.js";
 import { mountDevSection } from "./devTools.js";
 import { attachInput } from "./input.js";
 import { createModalController } from "./modals.js";
@@ -158,7 +158,7 @@ function handleNumberInput(num) {
     modals.openGameOver();
   } else if (result.triggerVictory) {
     modals.openVictory({ queueRelicChoice: true });
-  } else if (result.newlySolved.length > 0) {
+  } else if (result.offerRelic) {
     modals.openRelicChoice();
   }
 }
@@ -169,11 +169,12 @@ function handleExpandSlot(slot) {
   if (result.ok) {
     renderer.triggerFogClear(slot.cx, slot.cy);
     camera.animateToChunk(slot.cx, slot.cy, { fit: false, onUpdate: requestRender });
+    const tierCfg = ZONE_TIERS[result.chunk.tier] || ZONE_TIERS.standard;
     const radarMsg = result.radarRevealed > 0 ? ` · 📡 +${result.radarRevealed} kare` : "";
     showToast(
       result.chunk.isBoss
         ? `★ ${result.chunk.index}. Bölge: BOSS Çekirdeği!${radarMsg}`
-        : `Yeni bölge açıldı!${radarMsg}`
+        : `${tierCfg.label} Bölge (${tierCfg.badge}) açıldı!${radarMsg}`
     );
     refresh();
   } else if (result.reason === "conflict") {
