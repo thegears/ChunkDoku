@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="tr" data-theme="slate">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0d1117" />
+  <title>ChunkDoku</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div id="board-mask" class="board-mask">
+    <canvas id="board" aria-label="ChunkDoku oyun tahtası"></canvas>
+  </div>
+
+  <header class="hud hud-top" role="toolbar" aria-label="Oyun kontrolleri">
+    <div class="hud-top-row">
+      <div class="brand">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span class="brand-title">ChunkDoku</span>
+        <span id="stat-badge" class="stat-badge">0/1 bölge</span>
+      </div>
+      <div class="hud-actions">
+        <button id="btn-center" class="icon-btn" type="button" title="Aktif kareye dön (C)" aria-label="Aktif kareye dön">
+          <span aria-hidden="true">⌖</span>
+        </button>
+        <button id="btn-undo" class="icon-btn" type="button" title="Geri al (Ctrl+Z)" aria-label="Geri al">
+          <span aria-hidden="true">↶</span>
+        </button>
+        <button id="btn-pause" class="icon-btn" type="button" title="Menü (Esc)" aria-label="Durdur ve menüyü aç">
+          <span aria-hidden="true">☰</span>
+        </button>
+      </div>
+    </div>
+    <div class="roguelike-strip" aria-label="Sefer göstergeleri">
+      <span id="stat-hp" class="rl-pill rl-hp" title="Can (HP)">♥ 3/3</span>
+      <span id="stat-energy" class="rl-pill rl-energy" title="Altın / Enerji">◆ 0</span>
+      <span id="stat-combo" class="rl-pill rl-combo" title="Kombo">⚡ ×0</span>
+    </div>
+  </header>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <footer class="hud hud-bottom" role="group" aria-label="Rakam tuş takımı">
+    <div class="keypad">
+      <button class="num-btn" type="button" data-num="1">1</button>
+      <button class="num-btn" type="button" data-num="2">2</button>
+      <button class="num-btn" type="button" data-num="3">3</button>
+      <button class="num-btn" type="button" data-num="4">4</button>
+      <button class="num-btn" type="button" data-num="5">5</button>
+      <button class="num-btn" type="button" data-num="6">6</button>
+      <button class="num-btn" type="button" data-num="7">7</button>
+      <button class="num-btn" type="button" data-num="8">8</button>
+      <button class="num-btn" type="button" data-num="9">9</button>
+    </div>
+    <div class="tool-row">
+      <button id="btn-notes" class="tool-btn" type="button" aria-pressed="false">Not</button>
+      <button id="btn-erase" class="tool-btn" type="button">Sil</button>
+    </div>
+    <div class="relic-bar" aria-label="Yetenek ve yadigar slotları">
+      <button class="relic-slot" type="button" data-relic="0" aria-label="Kilitli yadigar slotu 1">
+        <span class="relic-icon" aria-hidden="true">✦</span>
+      </button>
+      <button class="relic-slot" type="button" data-relic="1" aria-label="Kilitli yadigar slotu 2">
+        <span class="relic-icon" aria-hidden="true">◈</span>
+      </button>
+      <button class="relic-slot" type="button" data-relic="2" aria-label="Kilitli yadigar slotu 3">
+        <span class="relic-icon" aria-hidden="true">⬡</span>
+      </button>
+    </div>
+  </footer>
+
+  <!-- Pause Overlay (z-index: 40) -->
+  <div id="pause-modal" class="modal-backdrop modal-pause" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="pause-title">Duraklatıldı</h2>
+        <p id="pause-stats" class="modal-subtitle">Bu oyun: 0/1</p>
+      </div>
+      <div class="modal-menu">
+        <button id="btn-pause-resume" class="menu-btn menu-btn-primary" type="button">Devam Et</button>
+        <button id="btn-open-settings" class="menu-btn" type="button">Ayarlar</button>
+        <button id="btn-open-tutorial" class="menu-btn" type="button">Nasıl Oynanır</button>
+        <button id="btn-new" class="menu-btn menu-btn-danger" type="button">Yeni Oyun</button>
+      </div>
+      <div id="pause-dev-slot"></div>
+    </div>
+  </div>
+
+  <!-- Settings Sub-Modal (z-index: 60) -->
+  <div id="settings-modal" class="modal-backdrop modal-sub" role="dialog" aria-modal="true" aria-labelledby="settings-title" hidden>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="settings-title">Ayarlar</h2>
+        <button id="btn-settings-close" class="close-btn" type="button" aria-label="Ayarları kapat">✕</button>
+      </div>
+      <div class="setting-group">
+        <span class="setting-label">Tema</span>
+        <div class="segmented" role="group" aria-label="Tema seçimi">
+          <button type="button" class="seg-btn" data-theme-option="slate" aria-pressed="true">Koyu</button>
+          <button type="button" class="seg-btn" data-theme-option="ocean" aria-pressed="false">Okyanus</button>
+          <button type="button" class="seg-btn" data-theme-option="light" aria-pressed="false">Açık</button>
+        </div>
+      </div>
+      <label class="setting-toggle">
+        <span>Hatalı girişleri kırmızı vurgula</span>
+        <input id="toggle-errors" type="checkbox" checked />
+      </label>
+    </div>
+  </div>
+
+  <!-- Interactive How-To-Play Sub-Modal (z-index: 60) -->
+  <div id="tutorial-modal" class="modal-backdrop modal-sub" role="dialog" aria-modal="true" aria-labelledby="tut-title" hidden>
+    <div class="modal-card tutorial-card">
+      <div class="modal-header">
+        <div class="tut-brand-row">
+          <span class="mascot-badge" aria-hidden="true">⊞</span>
+          <span id="tut-badge" class="tut-badge">1/3</span>
+        </div>
+        <button id="btn-tut-close" class="close-btn" type="button" aria-label="Rehberi kapat">✕</button>
+      </div>
+
+      <div id="tut-demo" class="tut-demo" data-demo="fill" aria-label="Etkileşimli örnek">
+        <div class="tut-grid">
+          <div class="tut-cell" data-fixed="true">4</div>
+          <div class="tut-cell" data-fixed="true">7</div>
+          <div class="tut-cell tut-tap-target" role="button" tabindex="0">?</div>
+          <div class="tut-cell" data-fixed="true">2</div>
+          <div class="tut-cell tut-overlap" data-fixed="true">9</div>
+          <div class="tut-cell tut-overlap" data-fixed="true">1</div>
+          <div class="tut-cell" data-fixed="true">8</div>
+          <div class="tut-cell tut-overlap" data-fixed="true">3</div>
+          <div class="tut-cell tut-overlap" data-fixed="true">6</div>
+        </div>
+        <div class="tut-hint">Hücreye dokunarak dene</div>
+      </div>
+
+      <h2 id="tut-title" class="tut-title">Ortadan Başla</h2>
+      <p id="tut-text" class="tut-text">Bir hücreye dokun ve alttaki 1–9 tuş takımıyla doldur. Hatalı girişler kırmızımsı görünür.</p>
+
+      <div class="tut-actions">
+        <button id="btn-tut-prev" class="menu-btn" type="button" disabled>Geri</button>
+        <button id="btn-tut-next" class="menu-btn menu-btn-primary" type="button">İleri</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game Over Modal (z-index: 70) -->
+  <div id="gameover-modal" class="modal-backdrop modal-end" role="dialog" aria-modal="true" aria-labelledby="gameover-title" hidden>
+    <div class="modal-card end-card">
+      <div class="end-badge end-badge-loss" aria-hidden="true">✕</div>
+      <h2 id="gameover-title" class="end-title">Sefer Sona Erdi</h2>
+      <p class="modal-subtitle">Canların tükendi.</p>
+      <div class="summary-grid">
+        <div class="summary-item">
+          <span class="summary-label">Bölge</span>
+          <span id="go-chunks" class="summary-value">1</span>
+        </div>
+        <div class="summary-item">
+          <span class="summary-label">Skor</span>
+          <span id="go-score" class="summary-value">0</span>
+        </div>
+        <div class="summary-item">
+          <span class="summary-label">Maks Kombo</span>
+          <span id="go-combo" class="summary-value">×0</span>
+        </div>
+      </div>
+      <button id="btn-gameover-restart" class="menu-btn menu-btn-primary" type="button">Yeniden Başlat</button>
+    </div>
+  </div>
+
+  <!-- Victory Modal (z-index: 70) -->
+  <div id="victory-modal" class="modal-backdrop modal-end" role="dialog" aria-modal="true" aria-labelledby="victory-title" hidden>
+    <div class="modal-card end-card">
+      <div class="end-badge end-badge-win" aria-hidden="true">★</div>
+      <h2 id="victory-title" class="end-title">Run Kazanıldı!</h2>
+      <p class="modal-subtitle">5. Çekirdek (Boss) parçasını fethettin.</p>
+      <div class="summary-grid">
+        <div class="summary-item">
+          <span class="summary-label">Bölge</span>
+          <span id="vic-chunks" class="summary-value">5</span>
+        </div>
+        <div class="summary-item">
+          <span class="summary-label">Skor</span>
+          <span id="vic-score" class="summary-value">0</span>
+        </div>
+        <div class="summary-item">
+          <span class="summary-label">Maks Kombo</span>
+          <span id="vic-combo" class="summary-value">×0</span>
+        </div>
+      </div>
+      <div class="modal-menu">
+        <button id="btn-victory-continue" class="menu-btn menu-btn-primary" type="button">Sonsuza Devam Et</button>
+        <button id="btn-victory-restart" class="menu-btn" type="button">Yeni Run Başlat</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,457 @@
+import {
+  BOSS_CLUES_TO_REMOVE,
+  BOSS_EVERY,
+  BOX_SIZE,
+  CHUNK_SIZE,
+  DEFAULT_CLUES_TO_REMOVE,
+  DEFAULT_MAX_HP,
+  NEIGHBOR_DIRS,
+  STEP,
+} from "./constants.js";
+import { createEmptyGrid, generateChunkPuzzle } from "./generator.js";
+import {
+  clearGameState,
+  loadFlags,
+  loadGameState,
+  loadSettings,
+  saveFlags,
+  saveGameState,
+  saveSettings,
+} from "./storage.js";
+
+export const chunkKey = (cx, cy) => `${cx},${cy}`;
+export const cellKey = (gx, gy) => `${gx},${gy}`;
+
+export function createGameState() {
+  const state = {
+    chunks: new Map(),
+    cells: new Map(),
+    selected: null, // { gx, gy } | null
+    hoveredSlot: null, // { cx, cy } | null
+    lastActiveChunk: { cx: 0, cy: 0 },
+    noteMode: false,
+    undoStack: [],
+    hp: DEFAULT_MAX_HP,
+    maxHp: DEFAULT_MAX_HP,
+    energy: 0,
+    combo: 0,
+    maxCombo: 0,
+    gameOver: false,
+    victoryShown: false,
+    lastErrorFlash: null, // { gx, gy, at }
+    settings: loadSettings(),
+    flags: loadFlags(),
+    devPreviewGhosts: false,
+    devPreviewTheme: null,
+  };
+
+  function getCell(gx, gy) {
+    return state.cells.get(cellKey(gx, gy)) || null;
+  }
+
+  function getChunksContainingCell(gx, gy) {
+    const result = [];
+    for (const chunk of state.chunks.values()) {
+      const x0 = chunk.cx * STEP;
+      const y0 = chunk.cy * STEP;
+      if (gx >= x0 && gx < x0 + CHUNK_SIZE && gy >= y0 && gy < y0 + CHUNK_SIZE) {
+        result.push(chunk);
+      }
+    }
+    return result;
+  }
+
+  function isCellInOverlap(gx, gy) {
+    return getChunksContainingCell(gx, gy).length > 1;
+  }
+
+  function isChunkCorrect(chunk) {
+    const x0 = chunk.cx * STEP;
+    const y0 = chunk.cy * STEP;
+    for (let r = 0; r < CHUNK_SIZE; r++) {
+      for (let c = 0; c < CHUNK_SIZE; c++) {
+        const cell = getCell(x0 + c, y0 + r);
+        if (!cell || cell.value === 0 || cell.value !== cell.solution) {
+          return false;
+        }
+      }
+    }
+    return true;
+  }
+
+  function isCellError(gx, gy) {
+    if (!state.settings.showErrors) return false;
+    const cell = getCell(gx, gy);
+    if (!cell || cell.value === 0 || cell.fixed) return false;
+    if (cell.value !== cell.solution) return true;
+
+    const val = cell.value;
+    for (const chunk of getChunksContainingCell(gx, gy)) {
+      const x0 = chunk.cx * STEP;
+      const y0 = chunk.cy * STEP;
+      const col = gx - x0;
+      const row = gy - y0;
+      const br = Math.floor(row / BOX_SIZE) * BOX_SIZE;
+      const bc = Math.floor(col / BOX_SIZE) * BOX_SIZE;
+
+      for (let i = 0; i < CHUNK_SIZE; i++) {
+        if (i !== col && getCell(x0 + i, gy)?.value === val) return true;
+        if (i !== row && getCell(gx, y0 + i)?.value === val) return true;
+      }
+      for (let r = br; r < br + BOX_SIZE; r++) {
+        for (let c = bc; c < bc + BOX_SIZE; c++) {
+          const ogx = x0 + c;
+          const ogy = y0 + r;
+          if ((ogx !== gx || ogy !== gy) && getCell(ogx, ogy)?.value === val) return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  function addChunk(cx, cy) {
+    const cKey = chunkKey(cx, cy);
+    if (state.chunks.has(cKey)) return { ok: false, reason: "exists" };
+
+    const x0 = cx * STEP;
+    const y0 = cy * STEP;
+    const prefilled = createEmptyGrid();
+
+    for (let r = 0; r < CHUNK_SIZE; r++) {
+      for (let c = 0; c < CHUNK_SIZE; c++) {
+        const existing = getCell(x0 + c, y0 + r);
+        if (existing) {
+          prefilled[r][c] = existing.value || existing.solution;
+        }
+      }
+    }
+
+    const nextIndex = state.chunks.size + 1;
+    const isBoss = nextIndex % BOSS_EVERY === 0;
+    const cluesToRemove = isBoss ? BOSS_CLUES_TO_REMOVE : DEFAULT_CLUES_TO_REMOVE;
+
+    const generated = generateChunkPuzzle(prefilled, cluesToRemove);
+    if (!generated) return { ok: false, reason: "conflict" };
+
+    for (let r = 0; r < CHUNK_SIZE; r++) {
+      for (let c = 0; c < CHUNK_SIZE; c++) {
+        const gx = x0 + c;
+        const gy = y0 + r;
+        const k = cellKey(gx, gy);
+        const existing = state.cells.get(k);
+
+        if (existing) {
+          // Shared 3x3 corner cells stay single-source-of-truth and locked
+          existing.fixed = true;
+          existing.value = existing.value || existing.solution;
+          existing.notes.clear();
+        } else {
+          state.cells.set(k, {
+            value: generated.puzzle[r][c],
+            solution: generated.solution[r][c],
+            fixed: generated.puzzle[r][c] !== 0,
+            notes: new Set(),
+          });
+        }
+      }
+    }
+
+    const chunk = { cx, cy, index: nextIndex, isBoss, solved: false, solvedAt: 0 };
+    state.chunks.set(cKey, chunk);
+    state.lastActiveChunk = { cx, cy };
+    if (state.chunks.size > state.flags.bestChunks) {
+      state.flags.bestChunks = state.chunks.size;
+      saveFlags(state.flags);
+    }
+    saveGameState(state);
+    return { ok: true, chunk };
+  }
+
+  function isCornerBridgeSolved(chunk, dx, dy) {
+    const x0 = chunk.cx * STEP + (dx > 0 ? STEP : 0);
+    const y0 = chunk.cy * STEP + (dy > 0 ? STEP : 0);
+    for (let r = 0; r < BOX_SIZE; r++) {
+      for (let c = 0; c < BOX_SIZE; c++) {
+        const cell = getCell(x0 + c, y0 + r);
+        if (!cell || cell.value === 0 || cell.value !== cell.solution) {
+          return false;
+        }
+      }
+    }
+    return true;
+  }
+
+  function getNeighborPreviewSlots() {
+    const slots = new Map();
+    for (const chunk of state.chunks.values()) {
+      for (const [dx, dy] of NEIGHBOR_DIRS) {
+        const ncx = chunk.cx + dx;
+        const ncy = chunk.cy + dy;
+        const nKey = chunkKey(ncx, ncy);
+        if (state.chunks.has(nKey)) continue;
+
+        const cornerSolved = isCornerBridgeSolved(chunk, dx, dy);
+        const unlocked = chunk.solved || cornerSolved || state.devPreviewGhosts;
+        const prev = slots.get(nKey);
+        if (!prev) {
+          slots.set(nKey, { cx: ncx, cy: ncy, key: nKey, unlocked, cornerSolved });
+        } else if (unlocked && !prev.unlocked) {
+          prev.unlocked = true;
+          prev.cornerSolved = prev.cornerSolved || cornerSolved;
+        }
+      }
+    }
+    return Array.from(slots.values());
+  }
+
+  function getUnlockedSlots() {
+    return getNeighborPreviewSlots().filter((slot) => slot.unlocked);
+  }
+
+  function setValue(gx, gy, num) {
+    if (state.gameOver) {
+      return { changed: false, wrongEntry: false, newlySolved: [], reward: 0, triggerGameOver: false, triggerVictory: false };
+    }
+    const cell = getCell(gx, gy);
+    if (!cell || cell.fixed) {
+      return { changed: false, wrongEntry: false, newlySolved: [], reward: 0, triggerGameOver: false, triggerVictory: false };
+    }
+
+    if (state.noteMode && num >= 1 && num <= 9) {
+      if (cell.value !== 0) {
+        return { changed: false, wrongEntry: false, newlySolved: [], reward: 0, triggerGameOver: false, triggerVictory: false };
+      }
+      const prevNotes = Array.from(cell.notes);
+      if (cell.notes.has(num)) cell.notes.delete(num);
+      else cell.notes.add(num);
+      state.undoStack.push({ key: cellKey(gx, gy), prevValue: cell.value, prevNotes });
+      saveGameState(state);
+      return { changed: true, wrongEntry: false, newlySolved: [], reward: 0, triggerGameOver: false, triggerVictory: false };
+    }
+
+    const nextValue = num === 0 ? 0 : num;
+    if (cell.value === nextValue && cell.notes.size === 0) {
+      return { changed: false, wrongEntry: false, newlySolved: [], reward: 0, triggerGameOver: false, triggerVictory: false };
+    }
+
+    state.undoStack.push({
+      key: cellKey(gx, gy),
+      prevValue: cell.value,
+      prevNotes: Array.from(cell.notes),
+    });
+    const prevVal = cell.value;
+    cell.value = nextValue;
+    cell.notes.clear();
+    const touchedOwners = getChunksContainingCell(gx, gy);
+    if (touchedOwners.length > 0) {
+      const activeOwner = touchedOwners.find((c) => !c.solved) || touchedOwners[0];
+      state.lastActiveChunk = { cx: activeOwner.cx, cy: activeOwner.cy };
+    }
+
+    let wrongEntry = false;
+    let triggerGameOver = false;
+    let triggerVictory = false;
+    let reward = 0;
+
+    // Update roguelike run metrics (HP, energy, combo)
+    if (nextValue !== 0 && nextValue !== prevVal) {
+      if (nextValue === cell.solution) {
+        state.combo += 1;
+        if (state.combo > state.maxCombo) state.maxCombo = state.combo;
+        state.energy += 5 + Math.min(state.combo, 10);
+      } else {
+        wrongEntry = true;
+        state.combo = 0;
+        state.lastErrorFlash = { gx, gy, at: performance.now() };
+        if (state.hp > 0) state.hp = Math.max(0, state.hp - 1);
+        if (state.hp === 0) {
+          state.gameOver = true;
+          triggerGameOver = true;
+        }
+      }
+    }
+
+    const newlySolved = [];
+    for (const chunk of getChunksContainingCell(gx, gy)) {
+      if (!chunk.solved && isChunkCorrect(chunk)) {
+        chunk.solved = true;
+        chunk.solvedAt = performance.now();
+        newlySolved.push(chunk);
+        const bonus = chunk.isBoss ? 150 : 50;
+        state.energy += bonus;
+        reward += bonus;
+        if (chunk.isBoss && chunk.index === BOSS_EVERY && !state.victoryShown) {
+          state.victoryShown = true;
+          triggerVictory = true;
+        }
+      }
+    }
+
+    let flagsDirty = false;
+    if (state.energy > state.flags.bestScore) {
+      state.flags.bestScore = state.energy;
+      flagsDirty = true;
+    }
+    if (newlySolved.length > 0) {
+      let runSolved = 0;
+      for (const c of state.chunks.values()) if (c.solved) runSolved++;
+      state.flags.totalSolvedChunks += newlySolved.length;
+      if (runSolved > state.flags.bestSolvedChunks) {
+        state.flags.bestSolvedChunks = runSolved;
+      }
+      flagsDirty = true;
+    }
+    if (flagsDirty) saveFlags(state.flags);
+
+    saveGameState(state);
+    return { changed: true, wrongEntry, newlySolved, reward, triggerGameOver, triggerVictory };
+  }
+
+  function undo() {
+    const last = state.undoStack.pop();
+    if (!last) return false;
+    const cell = state.cells.get(last.key);
+    if (!cell || cell.fixed) return false;
+
+    cell.value = last.prevValue;
+    cell.notes = new Set(last.prevNotes);
+    for (const chunk of state.chunks.values()) {
+      if (chunk.solved && !isChunkCorrect(chunk)) {
+        chunk.solved = false;
+        chunk.solvedAt = 0;
+      }
+    }
+    saveGameState(state);
+    return true;
+  }
+
+  function resetNewGame() {
+    // Only clears run progress; settings & persistent flags (tutorialSeen, records) stay intact
+    clearGameState();
+    state.chunks.clear();
+    state.cells.clear();
+    state.selected = null;
+    state.hoveredSlot = null;
+    state.lastActiveChunk = { cx: 0, cy: 0 };
+    state.undoStack = [];
+    state.hp = DEFAULT_MAX_HP;
+    state.maxHp = DEFAULT_MAX_HP;
+    state.energy = 0;
+    state.combo = 0;
+    state.maxCombo = 0;
+    state.gameOver = false;
+    state.victoryShown = false;
+    state.lastErrorFlash = null;
+    state.devPreviewGhosts = false;
+    addChunk(0, 0);
+  }
+
+  function updateSettings(partial) {
+    state.settings = { ...state.settings, ...partial };
+    saveSettings(state.settings);
+  }
+
+  function markTutorialSeen() {
+    if (state.flags.tutorialSeen) return;
+    state.flags.tutorialSeen = true;
+    saveFlags(state.flags);
+  }
+
+  function getActiveTheme() {
+    return state.devPreviewTheme || state.settings.theme || "light";
+  }
+
+  function init() {
+    const saved = loadGameState();
+    if (saved && saved.chunks.length > 0) {
+      for (const c of saved.chunks) {
+        state.chunks.set(chunkKey(c.cx, c.cy), {
+          cx: c.cx,
+          cy: c.cy,
+          index: c.index || state.chunks.size + 1,
+          isBoss: Boolean(c.isBoss),
+          solved: Boolean(c.solved),
+          solvedAt: c.solvedAt || 0,
+        });
+      }
+      for (const [k, value, solution, fixed, notes] of saved.cells) {
+        state.cells.set(k, {
+          value,
+          solution,
+          fixed: Boolean(fixed),
+          notes: new Set(Array.isArray(notes) ? notes : []),
+        });
+      }
+      state.selected = saved.selected || null;
+      state.hp = Number.isFinite(saved.hp) ? saved.hp : DEFAULT_MAX_HP;
+      state.maxHp = Number.isFinite(saved.maxHp) ? saved.maxHp : DEFAULT_MAX_HP;
+      state.energy = Number.isFinite(saved.energy) ? saved.energy : 0;
+      state.combo = Number.isFinite(saved.combo) ? saved.combo : 0;
+      state.maxCombo = Number.isFinite(saved.maxCombo) ? saved.maxCombo : 0;
+      state.gameOver = Boolean(saved.gameOver);
+      state.victoryShown = Boolean(saved.victoryShown);
+    } else {
+      addChunk(0, 0);
+    }
+  }
+
+  function getActiveChunk() {
+    if (state.lastActiveChunk) {
+      const last = state.chunks.get(chunkKey(state.lastActiveChunk.cx, state.lastActiveChunk.cy));
+      if (last && !last.solved) return last;
+    }
+    if (state.selected) {
+      const owners = getChunksContainingCell(state.selected.gx, state.selected.gy);
+      const unsolved = owners.find((c) => !c.solved);
+      if (unsolved) return unsolved;
+    }
+    let fallback = null;
+    for (const chunk of state.chunks.values()) {
+      if (!chunk.solved) return chunk;
+      fallback = chunk;
+    }
+    return fallback || { cx: 0, cy: 0 };
+  }
+
+  function getStats() {
+    let filled = 0;
+    let total = 0;
+    let solvedChunks = 0;
+    for (const cell of state.cells.values()) {
+      total++;
+      if (cell.value !== 0) filled++;
+    }
+    for (const chunk of state.chunks.values()) {
+      if (chunk.solved) solvedChunks++;
+    }
+    return {
+      chunkCount: state.chunks.size,
+      solvedChunks,
+      filled,
+      total,
+    };
+  }
+
+  init();
+
+  return {
+    state,
+    getCell,
+    getChunksContainingCell,
+    isCellInOverlap,
+    isCellError,
+    isCornerBridgeSolved,
+    addChunk,
+    getNeighborPreviewSlots,
+    getUnlockedSlots,
+    setValue,
+    undo,
+    resetNewGame,
+    updateSettings,
+    markTutorialSeen,
+    getActiveTheme,
+    getActiveChunk,
+    getStats,
+    persist: () => saveGameState(state),
+  };
+}

@@ -1,0 +1,473 @@
+import { BOX_SIZE, CELL_SIZE, CHUNK_SIZE, NEIGHBOR_DIRS, STEP, THEMES } from "./constants.js";
+import { createFogRenderer } from "./fog.js";
+
+function intersects(a, b) {
+  return a.minX <= b.maxX && a.maxX >= b.minX && a.minY <= b.maxY && a.maxY >= b.minY;
+}
+
+export function createRenderer(canvas, camera, game) {
+  const ctx = canvas.getContext("2d");
+  const fog = createFogRenderer();
+
+  function isReducedMotion() {
+    return (
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    );
+  }
+
+  function triggerFogClear(cx, cy) {
+    fog.triggerDissipation(cx, cy, isReducedMotion());
+  }
+
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(height * dpr);
+    canvas.style.width = `${width}px`;
+    canvas.style.height = `${height}px`;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    camera.resize(width, height);
+  }
+
+  function palette() {
+    return THEMES[game.getActiveTheme()] || THEMES.slate;
+  }
+
+  function drawBackdrop(width, height, colors) {
+    const grad = ctx.createRadialGradient(
+      width / 2,
+      height / 2,
+      Math.min(width, height) * 0.08,
+      width / 2,
+      height / 2,
+      Math.max(width, height) * 0.72
+    );
+    grad.addColorStop(0, colors.bgMid || colors.bg);
+    grad.addColorStop(1, colors.bg);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, width, height);
+  }
+
+  function drawBlueprintGrid(bounds, colors) {
+    const zoom = camera.cam.zoom;
+    const minor = CELL_SIZE;
+    const major = CELL_SIZE * BOX_SIZE;
+
+    // Minor cell blueprint lines
+    if (zoom >= 0.45) {
+      const startX = Math.floor(bounds.minX / minor) * minor;
+      const startY = Math.floor(bounds.minY / minor) * minor;
+      ctx.strokeStyle = colors.gridLine;
+      ctx.lineWidth = 1 / zoom;
+      ctx.beginPath();
+      for (let x = startX; x <= bounds.maxX; x += minor) {
+        ctx.moveTo(x, bounds.minY);
+        ctx.lineTo(x, bounds.maxY);
+      }
+      for (let y = startY; y <= bounds.maxY; y += minor) {
+        ctx.moveTo(bounds.minX, y);
+        ctx.lineTo(bounds.maxX, y);
+      }
+      ctx.stroke();
+    }
+
+    // Major 3x3 box blueprint lines
+    const startMX = Math.floor(bounds.minX / major) * major;
+    const startMY = Math.floor(bounds.minY / major) * major;
+    ctx.strokeStyle = colors.gridMajor;
+    ctx.lineWidth = 1.2 / zoom;
+    ctx.beginPath();
+    for (let x = startMX; x <= bounds.maxX; x += major) {
+      ctx.moveTo(x, bounds.minY);
+      ctx.lineTo(x, bounds.maxY);
+    }
+    for (let y = startMY; y <= bounds.maxY; y += major) {
+      ctx.moveTo(bounds.minX, y);
+      ctx.lineTo(bounds.maxX, y);
+    }
+    ctx.stroke();
+
+    // Subtle intersection dots on major grid
+    if (zoom >= 0.35) {
+      const r = Math.max(1.2, 1.8 / Math.sqrt(zoom));
+      ctx.fillStyle = colors.gridDot;
+      for (let x = startMX; x <= bounds.maxX; x += major) {
+        for (let y = startMY; y <= bounds.maxY; y += major) {
+          ctx.beginPath();
+          ctx.arc(x, y, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+  }
+
+  function drawNeighborSlot(slot, colors) {
+    const size = CHUNK_SIZE * CELL_SIZE;
+    const x0 = slot.cx * STEP * CELL_SIZE;
+    const y0 = slot.cy * STEP * CELL_SIZE;
+    const isHovered =
+      slot.unlocked &&
+      game.state.hoveredSlot &&
+      game.state.hoveredSlot.cx === slot.cx &&
+      game.state.hoveredSlot.cy === slot.cy;
+
+    ctx.save();
+    if (slot.unlocked) {
+      ctx.shadowColor = colors.ghostBorder;
+      ctx.shadowBlur = isHovered ? 24 : 14;
+      ctx.fillStyle = isHovered ? colors.ghostBgHover : colors.ghostBg;
+      ctx.strokeStyle = colors.ghostBorder;
+    } else {
+      ctx.fillStyle = colors.lockedBg;
+      ctx.strokeStyle = colors.lockedBorder;
+    }
+
+    ctx.fillRect(x0, y0, size, size);
+
+    // Subtle inner 3x3 silhouette lines inside ghost/locked chunks
+    ctx.shadowBlur = 0;
+    ctx.lineWidth = 1 / camera.cam.zoom;
+    ctx.setLineDash([5 / camera.cam.zoom, 6 / camera.cam.zoom]);
+    ctx.beginPath();
+    for (let i = BOX_SIZE; i < CHUNK_SIZE; i += BOX_SIZE) {
+      ctx.moveTo(x0 + i * CELL_SIZE, y0);
+      ctx.lineTo(x0 + i * CELL_SIZE, y0 + size);
+      ctx.moveTo(x0, y0 + i * CELL_SIZE);
+      ctx.lineTo(x0 + size, y0 + i * CELL_SIZE);
+    }
+    ctx.stroke();
+
+    // Outer dashed frame
+    ctx.lineWidth = (slot.unlocked ? 2.6 : 1.8) / camera.cam.zoom;
+    ctx.setLineDash([12 / camera.cam.zoom, 8 / camera.cam.zoom]);
+    ctx.strokeRect(x0, y0, size, size);
+    ctx.setLineDash([]);
+
+    const cx = x0 + size / 2;
+    const cy = y0 + size / 2;
+
+    if (slot.unlocked) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, 30, 0, Math.PI * 2);
+      ctx.fillStyle = isHovered ? colors.selectedBg : colors.chunkBg;
+      ctx.fill();
+      ctx.lineWidth = 2.2 / camera.cam.zoom;
+      ctx.strokeStyle = colors.ghostText;
+      ctx.stroke();
+
+      ctx.fillStyle = colors.ghostText;
+      ctx.font = "700 34px -apple-system, BlinkMacSystemFont, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("+", cx, cy + 1);
+    } else if (camera.cam.zoom >= 0.35) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, 24, 0, Math.PI * 2);
+      ctx.fillStyle = colors.lockedBg;
+      ctx.fill();
+      ctx.lineWidth = 1.4 / camera.cam.zoom;
+      ctx.strokeStyle = colors.lockedBorder;
+      ctx.stroke();
+
+      ctx.fillStyle = colors.lockedText;
+      ctx.font = "600 18px -apple-system, BlinkMacSystemFont, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("🔒", cx, cy + 1);
+    }
+    ctx.restore();
+  }
+
+  function drawNotes(notes, x, y, colors) {
+    if (!notes || notes.size === 0 || camera.cam.zoom < 0.45) return;
+    const mini = CELL_SIZE / 3;
+    ctx.fillStyle = colors.noteText;
+    ctx.font = "600 10.5px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+
+    for (const n of notes) {
+      const nr = Math.floor((n - 1) / 3);
+      const nc = (n - 1) % 3;
+      ctx.fillText(String(n), x + nc * mini + mini / 2, y + nr * mini + mini / 2 + 0.5);
+    }
+  }
+
+  function drawCornerBridges(chunk, wx0, wy0, colors) {
+    const boxPx = BOX_SIZE * CELL_SIZE;
+    ctx.save();
+    for (const [dx, dy] of NEIGHBOR_DIRS) {
+      const bx = wx0 + (dx > 0 ? STEP * CELL_SIZE : 0);
+      const by = wy0 + (dy > 0 ? STEP * CELL_SIZE : 0);
+      const solved = game.isCornerBridgeSolved(chunk, dx, dy);
+
+      if (solved) {
+        ctx.fillStyle = colors.bridgeSolvedBg;
+        ctx.fillRect(bx + 2, by + 2, boxPx - 4, boxPx - 4);
+      }
+
+      ctx.strokeStyle = solved ? colors.bridgeSolvedBorder : colors.bridgeBorder;
+      ctx.lineWidth = solved ? 2.6 : 1.8;
+      if (!solved) ctx.setLineDash([6, 4]);
+      ctx.strokeRect(bx + 2.5, by + 2.5, boxPx - 5, boxPx - 5);
+      ctx.setLineDash([]);
+    }
+    ctx.restore();
+  }
+
+  function drawBossBadge(wx0, wy0, size, colors) {
+    const bw = 92;
+    const bh = 22;
+    const bx = wx0 + size / 2 - bw / 2;
+    const by = wy0 - bh / 2;
+
+    ctx.save();
+    ctx.fillStyle = colors.bossBorder;
+    ctx.shadowColor = colors.bossGlow;
+    ctx.shadowBlur = 12;
+    ctx.beginPath();
+    ctx.roundRect(bx, by, bw, bh, 999);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    ctx.fillStyle = colors.bossBadgeText;
+    ctx.font = "800 11px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("★ BOSS", wx0 + size / 2, by + bh / 2 + 0.5);
+    ctx.restore();
+  }
+
+  function drawChunk(chunk, selected, selectedValue, selectedChunks, colors, now, reduceMotion) {
+    const size = CHUNK_SIZE * CELL_SIZE;
+    const x0 = chunk.cx * STEP;
+    const y0 = chunk.cy * STEP;
+    const wx0 = x0 * CELL_SIZE;
+    const wy0 = y0 * CELL_SIZE;
+    const isBoss = Boolean(chunk.isBoss);
+    const flash = game.state.lastErrorFlash;
+    const flashAge = flash ? now - flash.at : Infinity;
+    const flashActive = flash && flashAge >= 0 && flashAge < 360;
+
+    const isSelectedInChunk = selectedChunks.some(
+      (c) => c.cx === chunk.cx && c.cy === chunk.cy
+    );
+
+    ctx.save();
+    ctx.shadowColor = chunk.solved
+      ? colors.solvedGlow
+      : isBoss
+        ? colors.bossGlow
+        : colors.chunkGlow;
+    ctx.shadowBlur = chunk.solved || isBoss ? 30 : 24;
+    ctx.shadowOffsetY = 6;
+    ctx.fillStyle = chunk.solved ? colors.chunkSolvedBg : colors.chunkBg;
+    ctx.fillRect(wx0, wy0, size, size);
+    ctx.restore();
+
+    for (let r = 0; r < CHUNK_SIZE; r++) {
+      for (let c = 0; c < CHUNK_SIZE; c++) {
+        const gx = x0 + c;
+        const gy = y0 + r;
+        const px = wx0 + c * CELL_SIZE;
+        const py = wy0 + r * CELL_SIZE;
+        const cell = game.getCell(gx, gy);
+        if (!cell) continue;
+
+        const isSel = selected && selected.gx === gx && selected.gy === gy;
+        const isErr = game.isCellError(gx, gy);
+        const isOverlap = game.isCellInOverlap(gx, gy);
+
+        let bg = null;
+        if (isErr) {
+          bg = colors.errorBg;
+        } else if (isSel) {
+          bg = colors.selectedBg;
+        } else if (selectedValue && cell.value === selectedValue) {
+          bg = colors.sameDigitBg;
+        } else if (isSelectedInChunk && selected) {
+          const sameBox =
+            Math.floor((selected.gx - x0) / BOX_SIZE) === Math.floor(c / BOX_SIZE) &&
+            Math.floor((selected.gy - y0) / BOX_SIZE) === Math.floor(r / BOX_SIZE);
+          if (selected.gx === gx || selected.gy === gy || sameBox) {
+            bg = colors.relatedBg;
+          }
+        }
+
+        if (!bg && isOverlap && !chunk.solved) {
+          bg = colors.overlapBg;
+        }
+
+        if (bg) {
+          ctx.fillStyle = bg;
+          ctx.fillRect(px, py, CELL_SIZE, CELL_SIZE);
+        }
+
+        if (cell.value !== 0) {
+          const isFlashing = flashActive && flash.gx === gx && flash.gy === gy;
+          const shakeX =
+            isFlashing && !reduceMotion
+              ? Math.sin((flashAge / 360) * Math.PI * 6) * 5 * (1 - flashAge / 360)
+              : 0;
+
+          if (isFlashing) {
+            ctx.fillStyle = `rgba(239, 68, 68, ${0.42 * (1 - flashAge / 360)})`;
+            ctx.fillRect(px, py, CELL_SIZE, CELL_SIZE);
+          }
+
+          ctx.fillStyle = isErr
+            ? colors.errorText
+            : cell.fixed
+              ? colors.fixedText
+              : colors.userText;
+          ctx.font = cell.fixed
+            ? "700 24px -apple-system, BlinkMacSystemFont, sans-serif"
+            : "600 24px -apple-system, BlinkMacSystemFont, sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(
+            String(cell.value),
+            px + CELL_SIZE / 2 + shakeX,
+            py + CELL_SIZE / 2 + 1
+          );
+        } else {
+          drawNotes(cell.notes, px, py, colors);
+        }
+      }
+    }
+
+    // Thin inner lines
+    ctx.strokeStyle = colors.thinLine;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let i = 1; i < CHUNK_SIZE; i++) {
+      if (i % BOX_SIZE === 0) continue;
+      ctx.moveTo(wx0 + i * CELL_SIZE, wy0);
+      ctx.lineTo(wx0 + i * CELL_SIZE, wy0 + size);
+      ctx.moveTo(wx0, wy0 + i * CELL_SIZE);
+      ctx.lineTo(wx0 + size, wy0 + i * CELL_SIZE);
+    }
+    ctx.stroke();
+
+    // Thick 3x3 box lines
+    ctx.strokeStyle = colors.thickLine;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    for (let i = BOX_SIZE; i < CHUNK_SIZE; i += BOX_SIZE) {
+      ctx.moveTo(wx0 + i * CELL_SIZE, wy0);
+      ctx.lineTo(wx0 + i * CELL_SIZE, wy0 + size);
+      ctx.moveTo(wx0, wy0 + i * CELL_SIZE);
+      ctx.lineTo(wx0 + size, wy0 + i * CELL_SIZE);
+    }
+    ctx.stroke();
+
+    // Outer chunk border
+    ctx.strokeStyle = chunk.solved
+      ? colors.solvedBorder
+      : isBoss
+        ? colors.bossBorder
+        : colors.chunkBorder;
+    ctx.lineWidth = isBoss ? 3.8 : 3;
+    ctx.strokeRect(wx0, wy0, size, size);
+
+    // Highlight the 4 shared 3x3 corner bridge boxes
+    drawCornerBridges(chunk, wx0, wy0, colors);
+
+    if (isBoss) {
+      drawBossBadge(wx0, wy0, size, colors);
+    }
+  }
+
+  function render() {
+    const { width, height, x, y, zoom } = camera.cam;
+    const themeName = game.getActiveTheme();
+    const colors = palette();
+    const now = performance.now();
+    const reduceMotion = isReducedMotion();
+    drawBackdrop(width, height, colors);
+
+    const bounds = camera.getVisibleWorldBounds(CELL_SIZE * 2);
+    const size = CHUNK_SIZE * CELL_SIZE;
+
+    ctx.save();
+    ctx.translate(width / 2, height / 2);
+    ctx.scale(zoom, zoom);
+    ctx.translate(-x, -y);
+
+    drawBlueprintGrid(bounds, colors);
+
+    const neighborSlots = game.getNeighborPreviewSlots();
+
+    // Draw locked/foggy silhouettes underneath the full-viewport cloud blanket
+    for (const slot of neighborSlots) {
+      if (slot.unlocked) continue;
+      const slotBox = {
+        minX: slot.cx * STEP * CELL_SIZE,
+        minY: slot.cy * STEP * CELL_SIZE,
+        maxX: slot.cx * STEP * CELL_SIZE + size,
+        maxY: slot.cy * STEP * CELL_SIZE + size,
+      };
+      if (intersects(bounds, slotBox)) {
+        drawNeighborSlot(slot, colors);
+      }
+    }
+
+    // Full-viewport cloud/fog blanket with soft radial cutouts over open chunks & unlocked gateways
+    fog.drawViewportFog(ctx, camera, bounds, {
+      chunks: game.state.chunks,
+      neighborSlots,
+      themeName,
+      now,
+      reduceMotion,
+    });
+
+    // Draw unlocked '+' gateway frames crisply through the feathered mist openings
+    for (const slot of neighborSlots) {
+      if (!slot.unlocked) continue;
+      const slotBox = {
+        minX: slot.cx * STEP * CELL_SIZE,
+        minY: slot.cy * STEP * CELL_SIZE,
+        maxX: slot.cx * STEP * CELL_SIZE + size,
+        maxY: slot.cy * STEP * CELL_SIZE + size,
+      };
+      if (intersects(bounds, slotBox)) {
+        drawNeighborSlot(slot, colors);
+      }
+    }
+
+    const selected = game.state.selected;
+    const selectedCell = selected ? game.getCell(selected.gx, selected.gy) : null;
+    const selectedValue = selectedCell?.value || 0;
+    const selectedChunks = selected
+      ? game.getChunksContainingCell(selected.gx, selected.gy)
+      : [];
+
+    // Frustum cull active chunks
+    for (const chunk of game.state.chunks.values()) {
+      const chunkBox = {
+        minX: chunk.cx * STEP * CELL_SIZE,
+        minY: chunk.cy * STEP * CELL_SIZE,
+        maxX: chunk.cx * STEP * CELL_SIZE + size,
+        maxY: chunk.cy * STEP * CELL_SIZE + size,
+      };
+      if (intersects(bounds, chunkBox)) {
+        drawChunk(chunk, selected, selectedValue, selectedChunks, colors, now, reduceMotion);
+      }
+    }
+
+    // Active cloud dissipation bursts scattering outward over newly revealed areas
+    fog.drawActiveDissipations(ctx, bounds, themeName, now, reduceMotion);
+
+    ctx.restore();
+
+    const flash = game.state.lastErrorFlash;
+    const flashActive = Boolean(flash && now - flash.at < 360);
+    return flashActive || fog.hasActiveAnimations(now);
+  }
+
+  return { resize, render, triggerFogClear };
+}
