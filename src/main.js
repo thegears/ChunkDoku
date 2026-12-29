@@ -2,7 +2,7 @@ import { playSfx, triggerHaptic } from "./audio.js";
 import { createCamera } from "./camera.js";
 import { NEIGHBOR_DIRS, THEMES, ZONE_TIERS } from "./constants.js";
 import { mountDevSection } from "./devTools.js";
-import { applyDomTranslations } from "./i18n.js";
+import { applyDomTranslations, t } from "./i18n.js";
 import { attachInput } from "./input.js";
 import { createModalController } from "./modals.js";
 import { getRarityInfo, getRelicById } from "./relics.js";
@@ -67,9 +67,13 @@ function formatTime(sec) {
   return `${String(m).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 }
 
+function lang() {
+  return game.state.settings.language === "en" ? "en" : "tr";
+}
+
 function updateHud() {
   const { chunkCount, solvedChunks } = game.getStats();
-  statBadge.textContent = `${solvedChunks}/${chunkCount} bölge`;
+  statBadge.textContent = t(lang(), "hud.regions", { solved: solvedChunks, total: chunkCount });
   statHp.textContent = `♥ ${game.state.hp}/${game.state.maxHp}`;
   statEnergy.textContent = `◆ ${game.state.energy}`;
   statCombo.textContent = `⚡ ×${game.state.combo}`;
@@ -133,19 +137,29 @@ const modals = createModalController({
   onRestartRun: () => handleNewGame(),
   onRelicPicked: (relic, res) => {
     if (relic) {
+      const l = lang();
       const rarity = getRarityInfo(relic.rarity);
       const active = game.getActiveChunk();
       renderer.triggerBurstAtChunk(active.cx, active.cy, rarity.color, 16);
       showToast(
-        res?.replaced
-          ? `${relic.icon} ${relic.name} (${rarity.label}) eklendi (eski yadigar değişti).`
-          : `${relic.icon} ${relic.name} (${rarity.label}) eklendi!`
+        t(l, res?.replaced ? "toast.relicReplaced" : "toast.relicAdded", {
+          icon: relic.icon,
+          name: t(l, `relic.${relic.id}.name`),
+          rarity: t(l, `rarity.${rarity.id}`),
+        })
       );
     }
     refresh();
   },
   onMetaPurchased: (res) => {
-    showToast(`${res.upgrade.icon} ${res.upgrade.name} Sv.${res.level} açıldı!`);
+    const l = lang();
+    showToast(
+      t(l, "toast.metaBought", {
+        icon: res.upgrade.icon,
+        name: t(l, `meta.${res.upgrade.id}.name`),
+        level: res.level,
+      })
+    );
     refresh();
   },
   onToast: showToast,
@@ -191,13 +205,13 @@ function handleNumberInput(num) {
     playSfx("shield", game.state.settings);
     triggerHaptic("combo", game.state.settings);
     renderer.triggerBurstAtCell(sel.gx, sel.gy, "#38bdf8", 12);
-    showToast("🛡 Kalkan yanlış hamleyi engelledi!");
+    showToast(t(lang(), "toast.shieldBlocked"));
   } else if (result.wrongEntry && !result.triggerGameOver) {
     playSfx("wrong", game.state.settings);
     triggerHaptic("wrong", game.state.settings);
-    showToast(`Yanlış! -1 Can (${game.state.hp}/${game.state.maxHp})`);
+    showToast(t(lang(), "toast.wrong", { hp: game.state.hp, maxHp: game.state.maxHp }));
   } else if (result.comboBonus > 0 && result.newlySolved.length === 0) {
-    showToast(`🔥 Kombo Ustası! +${result.comboBonus} Enerji`);
+    showToast(t(lang(), "toast.comboBonus", { n: result.comboBonus }));
   } else if (result.newlySolved.length > 0) {
     playSfx("chunk", game.state.settings);
     triggerHaptic("chunk", game.state.settings);
@@ -209,11 +223,11 @@ function handleNumberInput(num) {
       }
     }
     const solvedMilestone = result.milestoneSolved || result.newlySolved.some((c) => c.isBoss);
-    const metaMsg = result.metaEarned > 0 ? ` · +${result.metaEarned} Öz` : "";
     showToast(
-      solvedMilestone
-        ? `♛ Dönüm Noktası fethedildi! +${result.reward} Enerji${metaMsg}`
-        : `Parça çözüldü! +${result.reward} Enerji${metaMsg}`
+      t(lang(), solvedMilestone ? "toast.milestoneSolved" : "toast.chunkSolved", {
+        r: result.reward,
+        m: result.metaEarned || 0,
+      })
     );
   }
   refresh();
@@ -243,17 +257,23 @@ function handleExpandSlot(slot) {
     triggerHaptic("chunk", game.state.settings);
     if (result.discoveredRegion) {
       const r = result.discoveredRegion;
-      showToast(`${r.icon} ${r.name} Keşfedildi! (+${r.rewardMeta} Öz)${radarMsg}`);
+      showToast(
+        t(lang(), "toast.regionDiscovered", {
+          icon: r.icon,
+          name: r.name,
+          m: r.rewardMeta,
+        }) + radarMsg
+      );
     } else {
       showToast(
-        result.chunk.isBoss
-          ? `★ ${result.chunk.index}. Bölge: BOSS Çekirdeği!${radarMsg}`
-          : `${tierCfg.label} Bölge (${tierCfg.badge}) açıldı!${radarMsg}`
+        (result.chunk.isBoss
+          ? t(lang(), "toast.milestoneOpened", { n: result.chunk.index })
+          : t(lang(), "toast.regionOpened", { tier: tierCfg.label, badge: tierCfg.badge })) + radarMsg
       );
     }
     refresh();
   } else if (result.reason === "conflict") {
-    showToast("Bu köşeler arasında çakışma var, başka yön seç.");
+    showToast(t(lang(), "toast.conflict"));
   }
 }
 
@@ -283,7 +303,7 @@ function handleNewGame() {
   game.resetNewGame();
   modals.closePause();
   camera.centerOnChunk(0, 0, true);
-  showToast("Yeni oyun başladı.");
+  showToast(t(lang(), "toast.newRun"));
   refresh();
 }
 
@@ -311,11 +331,7 @@ inputController = attachInput(canvas, camera, game, {
   onNumberInput: handleNumberInput,
   onExpandSlot: handleExpandSlot,
   onLockedSlotTap: (slot) =>
-    showToast(
-      slot?.tempLocked
-        ? "Önce aktif parçayı çöz! Yeni genişleme hakkı açılır."
-        : "Bu yön şu an kilitli."
-    ),
+    showToast(t(lang(), slot?.tempLocked ? "toast.lockedExpand" : "toast.lockedDir")),
   onUndo: handleUndo,
   onToggleNotes: handleToggleNotes,
   onCenter: handleCenter,
@@ -341,11 +357,14 @@ relicSlots.forEach((slotEl, idx) => {
     const relicId = game.state.relics[idx];
     const relic = relicId ? getRelicById(relicId) : null;
     if (relic) {
+      const l = lang();
       const shieldInfo =
-        relic.id === "shield" ? (game.state.shieldReady ? " [Hazır]" : " [Kullanıldı]") : "";
-      showToast(`${relic.icon} ${relic.name}${shieldInfo}: ${relic.desc}`);
+        relic.id === "shield"
+          ? ` [${t(l, game.state.shieldReady ? "relic.stateReady" : "relic.stateSpent")}]`
+          : "";
+      showToast(`${relic.icon} ${t(l, `relic.${relic.id}.name`)}${shieldInfo}: ${t(l, `relic.${relic.id}.desc`)}`);
     } else {
-      showToast("Parça tamamlayınca yadigar seçebilirsin.");
+      showToast(t(lang(), "toast.relicEmpty"));
     }
   });
 });

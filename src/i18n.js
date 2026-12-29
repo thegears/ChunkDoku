@@ -3,12 +3,17 @@ const DICT = {
     "home.tagline": "Sonsuz Sudoku Keşif Atlası",
     "home.continue": "Devam Et",
     "home.start": "Seferi Başlat",
+    "home.startSub": "Sonsuz haritada ilk bölgeni aç",
     "home.newRun": "Yeni Sefer Başlat",
     "home.atlas": "Bölgeler / Atlas",
     "home.upgrades": "Yükseltmeler",
     "home.daily": "Günlük Bulmaca",
     "home.free": "Serbest Keşif",
     "home.soon": "Yakında",
+    "home.best": "En İyi: {n} Bölge",
+    "home.regionWord": "Bölge",
+    "home.bonuses": "Bonuslar",
+    "home.ctaMeta": "{region} · {n} Bölge · ♥ {hp}/{maxHp} · ◆ {energy}",
     "dock.stats": "İstatistik",
     "dock.achievements": "Başarım",
     "dock.relics": "Yadigar",
@@ -16,6 +21,10 @@ const DICT = {
     "dock.settings": "Ayarlar",
     "hud.notes": "Not",
     "hud.erase": "Sil",
+    "hud.regions": "{solved}/{total} bölge",
+    "hud.recenterTitle": "Aktif kareye dön (C)",
+    "hud.undoTitle": "Geri al (Ctrl+Z)",
+    "hud.pauseTitle": "Menü (Esc)",
     "pause.title": "Duraklatıldı",
     "pause.resume": "Devam Et",
     "pause.relics": "Yadigarlar",
@@ -23,6 +32,7 @@ const DICT = {
     "pause.guide": "Nasıl Oynanır",
     "pause.home": "Ana Menüye Dön",
     "pause.newRun": "Yeni Run",
+    "pause.stats": "Bu oyun: {s}/{c} · Rekor: {b} · Öz: ✧{m} · Toplam: {t}",
     "settings.title": "Ayarlar",
     "settings.s1": "01 DİL",
     "settings.s2": "02 SES & HAPTİK",
@@ -44,12 +54,47 @@ const DICT = {
     "settings.resetYes": "Evet, Sıfırla",
     "settings.resetNo": "Vazgeç",
     "relics.title": "Yadigarlar",
+    "relic.stateReady": "Hazır",
+    "relic.stateSpent": "Kullanıldı",
+    "relic.stateActive": "Aktif",
+    "rarity.common": "Sıradan",
+    "rarity.rare": "Nadir",
+    "rarity.epic": "Epik",
+    "rarity.legendary": "Efsanevi",
+    "relic.radar.name": "Radar",
+    "relic.radar.desc": "Yeni bir parça açıldığında 3×3 köşe dışındaki 2 boş kareyi otomatik doldurur.",
+    "relic.combo_master.name": "Kombo Ustası",
+    "relic.combo_master.desc": "Arka arkaya her 5 doğru hamlede +1 ekstra enerji/altın verir.",
+    "relic.xray.name": "X-Ray",
+    "relic.xray.desc": "Seçili boş karenin tüm geçerli aday sayılarını küçük notlar halinde parlatır.",
+    "relic.shield.name": "Kalkan",
+    "relic.shield.desc": "Her yeni parçadaki ilk yanlış hamlede can gitmez. Yeni parçada yenilenir.",
+    "relic.extra_life.name": "Yedek Can",
+    "relic.extra_life.desc": "Alındığında mevcut cana ve maksimum cana +1 ekler.",
     "choice.title": "Yadigar Seç",
     "choice.sub": "Seferin için 1 yadigar seç.",
     "choice.skip": "Atla",
     "atlas.title": "Keşifler / Atlas",
+    "atlas.sub": "bölge keşfedildi",
+    "atlas.minDist": "Min. mesafe {n}",
     "meta.title": "Kalıcı Yükseltmeler",
+    "meta.balance": "Bakiye:",
+    "meta.level": "Sv. {l}/{m}",
+    "meta.vitality.name": "Dayanıklılık",
+    "meta.vitality.desc": "Başlangıç ve maksimum canını +1 artırır.",
+    "meta.sharp_eye.name": "Keskin Göz",
+    "meta.sharp_eye.desc": "Her yeni parçada +1 ekstra başlangıç ipucu sağlar.",
+    "meta.treasure_hunter.name": "Hazine Avcısı",
+    "meta.treasure_hunter.desc": "Parça sonu altın ve enerji ödülünü artırır (+%20 / seviye).",
+    "meta.first_shield.name": "İlk Kalkan",
+    "meta.first_shield.desc": "Her yeni sefere 1 ücretsiz Kalkan yüküyle başla.",
     "stats.title": "İstatistikler",
+    "stats.bestMap": "En Büyük Harita",
+    "stats.discovered": "Keşfedilen",
+    "stats.maxDist": "En Uzak Mesafe",
+    "stats.bestScore": "En Yüksek Skor",
+    "stats.totalSolved": "Toplam Çözülen",
+    "stats.metaCurrency": "Kalıcı Öz",
     "go.title": "Keşif Raporu",
     "go.sub": "Canların tükendi; kalıcı Öz ve keşiflerin korundu.",
     "go.solved": "Çözülen Board",
@@ -58,6 +103,8 @@ const DICT = {
     "go.combo": "En Yüksek Kombo",
     "go.regions": "Bu Run'da Keşfedilen Bölgeler",
     "go.relics": "Kullanılan Yadigarlar",
+    "go.noRegions": "Bu seferde yeni bölge keşfedilmedi.",
+    "go.noRelics": "Bu seferde yadigar toplanmadı.",
     "go.newRun": "Yeni Sefer Başlat",
     "go.home": "Ana Menüye Dön",
     "go.record": "★ YENİ REKOR!",
@@ -80,17 +127,44 @@ const DICT = {
     "tut.s5.title": "Yadigarlar & Kalıcı Yükseltmeler",
     "tut.s5.text": "Amaç haritayı mümkün olduğunca büyütmektir; run sadece Can 0 olunca biter. Her 5. Dönüm Noktasında ve chunklarda Yadigar seç, Kalıcı Öz ile güçlen.",
     "tut.s5.hint": "Kalıcı Öz, keşifler ve rekorlar asla silinmez",
+    "tut.loop.hp": "♥ 3 Can",
+    "tut.loop.milestone": "♛ 5. Dönüm",
+    "tut.loop.relic": "🛡 Yadigar",
+    "tut.loop.essence": "✧ Kalıcı Öz",
+    "toast.shieldBlocked": "🛡 Kalkan yanlış hamleyi engelledi!",
+    "toast.wrong": "Yanlış! -1 Can ({hp}/{maxHp})",
+    "toast.comboBonus": "🔥 Kombo Ustası! +{n} Enerji",
+    "toast.milestoneSolved": "♛ Dönüm Noktası fethedildi! +{r} Enerji · +{m} Öz",
+    "toast.chunkSolved": "Parça çözüldü! +{r} Enerji · +{m} Öz",
+    "toast.regionDiscovered": "{icon} {name} Keşfedildi! (+{m} Öz)",
+    "toast.regionOpened": "{tier} Bölge ({badge}) açıldı!",
+    "toast.milestoneOpened": "★ {n}. Bölge: Dönüm Noktası!",
+    "toast.conflict": "Bu köşeler arasında çakışma var, başka yön seç.",
+    "toast.lockedExpand": "Önce aktif parçayı çöz! Yeni genişleme hakkı açılır.",
+    "toast.lockedDir": "Bu yön şu an kilitli.",
+    "toast.relicAdded": "{icon} {name} ({rarity}) eklendi!",
+    "toast.relicReplaced": "{icon} {name} ({rarity}) eklendi (eski yadigar değişti).",
+    "toast.relicEmpty": "Parça tamamlayınca yadigar seçebilirsin.",
+    "toast.newRun": "Yeni sefer başladı.",
+    "toast.dailySoon": "Günlük Bulmaca yakında eklenecek!",
+    "toast.freeSoon": "Serbest Keşif modu yakında eklenecek!",
+    "toast.metaBought": "{icon} {name} Sv.{level} açıldı!",
   },
   en: {
     "home.tagline": "Endless Sudoku Discovery Atlas",
     "home.continue": "Continue",
     "home.start": "Start Expedition",
+    "home.startSub": "Open your first region on the endless map",
     "home.newRun": "Start New Run",
     "home.atlas": "Regions / Atlas",
     "home.upgrades": "Upgrades",
     "home.daily": "Daily Puzzle",
     "home.free": "Free Explore",
     "home.soon": "Soon",
+    "home.best": "Best: {n} Regions",
+    "home.regionWord": "Regions",
+    "home.bonuses": "Bonuses",
+    "home.ctaMeta": "{region} · {n} Boards · ♥ {hp}/{maxHp} · ◆ {energy}",
     "dock.stats": "Stats",
     "dock.achievements": "Atlas",
     "dock.relics": "Relics",
@@ -98,6 +172,10 @@ const DICT = {
     "dock.settings": "Settings",
     "hud.notes": "Notes",
     "hud.erase": "Erase",
+    "hud.regions": "{solved}/{total} boards",
+    "hud.recenterTitle": "Recenter active board (C)",
+    "hud.undoTitle": "Undo (Ctrl+Z)",
+    "hud.pauseTitle": "Menu (Esc)",
     "pause.title": "Paused",
     "pause.resume": "Resume",
     "pause.relics": "Relics",
@@ -105,6 +183,7 @@ const DICT = {
     "pause.guide": "How to Play",
     "pause.home": "Main Menu",
     "pause.newRun": "New Run",
+    "pause.stats": "Run: {s}/{c} · Best: {b} · Essence: ✧{m} · Total: {t}",
     "settings.title": "Settings",
     "settings.s1": "01 LANGUAGE",
     "settings.s2": "02 SOUND & HAPTICS",
@@ -126,12 +205,47 @@ const DICT = {
     "settings.resetYes": "Yes, Reset",
     "settings.resetNo": "Cancel",
     "relics.title": "Relics",
+    "relic.stateReady": "Ready",
+    "relic.stateSpent": "Spent",
+    "relic.stateActive": "Active",
+    "rarity.common": "Common",
+    "rarity.rare": "Rare",
+    "rarity.epic": "Epic",
+    "rarity.legendary": "Legendary",
+    "relic.radar.name": "Radar",
+    "relic.radar.desc": "Reveals 2 random empty non-corner cells when opening a new board.",
+    "relic.combo_master.name": "Combo Master",
+    "relic.combo_master.desc": "Grants +1 bonus energy/gold every 5 consecutive correct moves.",
+    "relic.xray.name": "X-Ray",
+    "relic.xray.desc": "Highlights valid candidate digits inside the selected empty cell.",
+    "relic.shield.name": "Shield",
+    "relic.shield.desc": "Blocks the first wrong move in each new board. Recharges next board.",
+    "relic.extra_life.name": "Extra Life",
+    "relic.extra_life.desc": "Grants +1 current HP and +1 max HP immediately.",
     "choice.title": "Choose a Relic",
     "choice.sub": "Pick 1 relic for your expedition.",
     "choice.skip": "Skip",
     "atlas.title": "Discoveries / Atlas",
+    "atlas.sub": "regions discovered",
+    "atlas.minDist": "Min. dist {n}",
     "meta.title": "Permanent Upgrades",
+    "meta.balance": "Balance:",
+    "meta.level": "Lv. {l}/{m}",
+    "meta.vitality.name": "Vitality",
+    "meta.vitality.desc": "Increases starting and maximum HP by +1.",
+    "meta.sharp_eye.name": "Sharp Eye",
+    "meta.sharp_eye.desc": "Adds +1 extra starting clue on every new board.",
+    "meta.treasure_hunter.name": "Treasure Hunter",
+    "meta.treasure_hunter.desc": "Boosts board clear energy/gold reward (+20% / level).",
+    "meta.first_shield.name": "First Shield",
+    "meta.first_shield.desc": "Start every new run with 1 free Shield charge.",
     "stats.title": "Statistics",
+    "stats.bestMap": "Largest Map",
+    "stats.discovered": "Discovered",
+    "stats.maxDist": "Max Distance",
+    "stats.bestScore": "High Score",
+    "stats.totalSolved": "Total Solved",
+    "stats.metaCurrency": "Essence",
     "go.title": "Expedition Report",
     "go.sub": "Out of HP; permanent Essence and discoveries are saved.",
     "go.solved": "Boards Solved",
@@ -140,6 +254,8 @@ const DICT = {
     "go.combo": "Best Combo",
     "go.regions": "Regions Discovered This Run",
     "go.relics": "Relics Used",
+    "go.noRegions": "No new regions discovered this run.",
+    "go.noRelics": "No relics collected this run.",
     "go.newRun": "Start New Run",
     "go.home": "Back to Menu",
     "go.record": "★ NEW RECORD!",
@@ -162,28 +278,63 @@ const DICT = {
     "tut.s5.title": "Relics & Meta Upgrades",
     "tut.s5.text": "Expand as far as you can; a run only ends at 0 HP. Pick passive Relics (guaranteed every 5th Milestone) and spend Essence on permanent upgrades.",
     "tut.s5.hint": "Essence, biomes and records never reset",
+    "tut.loop.hp": "♥ 3 HP",
+    "tut.loop.milestone": "♛ 5th Milestone",
+    "tut.loop.relic": "🛡 Relic",
+    "tut.loop.essence": "✧ Essence",
+    "toast.shieldBlocked": "🛡 Shield blocked the wrong move!",
+    "toast.wrong": "Wrong! -1 HP ({hp}/{maxHp})",
+    "toast.comboBonus": "🔥 Combo Master! +{n} Energy",
+    "toast.milestoneSolved": "♛ Milestone cleared! +{r} Energy · +{m} Essence",
+    "toast.chunkSolved": "Board solved! +{r} Energy · +{m} Essence",
+    "toast.regionDiscovered": "{icon} {name} Discovered! (+{m} Essence)",
+    "toast.regionOpened": "{tier} Zone ({badge}) opened!",
+    "toast.milestoneOpened": "★ Board #{n}: Milestone Zone!",
+    "toast.conflict": "Corner conflict detected, pick another direction.",
+    "toast.lockedExpand": "Solve the active board first to unlock expansion.",
+    "toast.lockedDir": "This direction is currently locked.",
+    "toast.relicAdded": "{icon} {name} ({rarity}) equipped!",
+    "toast.relicReplaced": "{icon} {name} ({rarity}) equipped (replaced oldest).",
+    "toast.relicEmpty": "Complete a board to choose a relic.",
+    "toast.newRun": "New run started.",
+    "toast.dailySoon": "Daily Puzzle coming soon!",
+    "toast.freeSoon": "Free Explore mode coming soon!",
+    "toast.metaBought": "{icon} {name} Lv.{level} unlocked!",
   },
 };
 
 export function detectDefaultLanguage() {
-  if (typeof navigator !== "undefined" && navigator.language?.toLowerCase().startsWith("en")) {
-    return "en";
-  }
+  // Default strictly to Turkish; persisted user preference in chunkdoku_settings overrides this
   return "tr";
 }
 
-export function t(lang, key) {
-  const table = DICT[lang] || DICT.tr;
-  return table[key] || DICT.tr[key] || key;
+export function t(lang, key, vars = null) {
+  const safeLang = lang === "en" ? "en" : "tr";
+  const table = DICT[safeLang] || DICT.tr;
+  let str = table[key] || DICT.tr[key] || key;
+  if (vars && typeof vars === "object") {
+    for (const [k, v] of Object.entries(vars)) {
+      str = str.replaceAll(`{${k}}`, String(v));
+    }
+  }
+  return str;
 }
 
 export function applyDomTranslations(lang) {
   if (typeof document === "undefined") return;
   const safeLang = lang === "en" ? "en" : "tr";
   document.documentElement.lang = safeLang;
-  const nodes = document.querySelectorAll("[data-i18n]");
-  for (const el of nodes) {
+
+  for (const el of document.querySelectorAll("[data-i18n]")) {
     const key = el.dataset.i18n;
     if (key) el.textContent = t(safeLang, key);
+  }
+  for (const el of document.querySelectorAll("[data-i18n-title]")) {
+    const key = el.dataset.i18nTitle;
+    if (key) el.setAttribute("title", t(safeLang, key));
+  }
+  for (const el of document.querySelectorAll("[data-i18n-aria]")) {
+    const key = el.dataset.i18nAria;
+    if (key) el.setAttribute("aria-label", t(safeLang, key));
   }
 }

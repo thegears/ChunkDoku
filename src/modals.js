@@ -138,7 +138,12 @@ export function createModalController({
     onBlockChange?.();
   }
 
+  function lang() {
+    return game.state.settings.language === "en" ? "en" : "tr";
+  }
+
   function syncHomeUI() {
+    const l = lang();
     const flags = game.state.flags;
     const found = flags.discoveredRegions || ["meadow_origin"];
     const lastRegion = getRegionById(found[found.length - 1]);
@@ -147,30 +152,37 @@ export function createModalController({
     const hasRun = game.hasActiveRun();
 
     homeMetaCurrencyEl.textContent = String(flags.metaCurrency || 0);
-    homeBestPillEl.textContent = `En İyi: ${Math.max(1, flags.bestChunks || 0)} Bölge`;
+    homeBestPillEl.textContent = t(l, "home.best", { n: Math.max(1, flags.bestChunks || 0) });
     homeDistPillEl.textContent = `⌖ ${flags.bestMaxDist || 0}`;
 
-    ctaTitleEl.textContent = hasRun ? "Devam Et" : "Seferi Başlat";
+    ctaTitleEl.textContent = hasRun ? t(l, "home.continue") : t(l, "home.start");
     ctaMetaEl.textContent = hasRun
-      ? `${activeRegion.name} · ${game.state.chunks.size} Bölge · ♥ ${game.state.hp}/${game.state.maxHp} · ◆ ${game.state.energy}`
-      : "Sonsuz haritada ilk bölgeni aç";
+      ? t(l, "home.ctaMeta", {
+          region: activeRegion.name,
+          n: game.state.chunks.size,
+          hp: game.state.hp,
+          maxHp: game.state.maxHp,
+          energy: game.state.energy,
+        })
+      : t(l, "home.startSub");
     btnHomeNew.hidden = !hasRun;
 
     homeAtlasSubEl.textContent = `${found.length}/${REGIONS.length} · ${lastRegion.name}`;
     const totalLvl = Object.values(flags.metaUpgrades || {}).reduce((s, v) => s + v, 0);
     const maxTotalLvl = META_UPGRADES.reduce((s, u) => s + u.maxLevel, 0);
-    homeMetaSubEl.textContent = `Sv ${totalLvl}/${maxTotalLvl} · Bonuslar`;
+    homeMetaSubEl.textContent = `${t(l, "meta.level", { l: totalLvl, m: maxTotalLvl })} · ${t(l, "home.bonuses")}`;
   }
 
   function renderStatsModal() {
+    const l = lang();
     const flags = game.state.flags;
     const items = [
-      ["En Büyük Harita", `${flags.bestChunks || 0} Bölge`],
-      ["Keşfedilen", `${(flags.discoveredRegions || []).length}/${REGIONS.length}`],
-      ["En Uzak Mesafe", String(flags.bestMaxDist || 0)],
-      ["En Yüksek Skor", String(flags.bestScore || 0)],
-      ["Toplam Çözülen", String(flags.totalSolvedChunks || 0)],
-      ["Kalıcı Öz", `✧ ${flags.metaCurrency || 0}`],
+      [t(l, "stats.bestMap"), `${flags.bestChunks || 0} ${t(l, "home.regionWord")}`],
+      [t(l, "stats.discovered"), `${(flags.discoveredRegions || []).length}/${REGIONS.length}`],
+      [t(l, "stats.maxDist"), String(flags.bestMaxDist || 0)],
+      [t(l, "stats.bestScore"), String(flags.bestScore || 0)],
+      [t(l, "stats.totalSolved"), String(flags.totalSolvedChunks || 0)],
+      [t(l, "stats.metaCurrency"), `✧ ${flags.metaCurrency || 0}`],
     ];
     statsGridEl.innerHTML = items
       .map(
@@ -202,6 +214,7 @@ export function createModalController({
   }
 
   function renderAtlasModal() {
+    const l = lang();
     const discovered = new Set(game.state.flags.discoveredRegions || []);
     atlasProgressEl.textContent = `${discovered.size}/${REGIONS.length}`;
     atlasGridEl.innerHTML = "";
@@ -215,7 +228,7 @@ export function createModalController({
       const header = document.createElement("div");
       header.className = "atlas-group-head";
       header.style.setProperty("--rarity-color", rarity.color);
-      header.innerHTML = `<span>${rarity.label}</span><span>${foundCount}/${groupRegions.length}</span>`;
+      header.innerHTML = `<span>${t(l, `rarity.${rarityId}`)}</span><span>${foundCount}/${groupRegions.length}</span>`;
       atlasGridEl.appendChild(header);
 
       for (const region of groupRegions) {
@@ -228,7 +241,7 @@ export function createModalController({
             <span class="atlas-item-icon" aria-hidden="true">${isFound ? region.icon : "◌"}</span>
             <span class="atlas-item-name">${isFound ? region.name : "???"}</span>
           </div>
-          <span class="atlas-item-desc">${isFound ? region.desc : `Min. mesafe ${region.minDist}`}</span>
+          <span class="atlas-item-desc">${t(l, "atlas.minDist", { n: region.minDist })}</span>
         `;
         atlasGridEl.appendChild(item);
       }
@@ -257,6 +270,7 @@ export function createModalController({
   }
 
   function renderMetaShop() {
+    const l = lang();
     const balance = game.state.flags.metaCurrency || 0;
     metaBalanceEl.textContent = `✧ ${balance}`;
     metaListEl.innerHTML = "";
@@ -272,10 +286,10 @@ export function createModalController({
         <div class="relic-card-icon" aria-hidden="true">${up.icon}</div>
         <div class="relic-card-body">
           <div class="relic-card-head">
-            <span class="relic-card-title">${up.name}</span>
-            <span class="meta-level-pill">Sv. ${level}/${up.maxLevel}</span>
+            <span class="relic-card-title">${t(l, `meta.${up.id}.name`)}</span>
+            <span class="meta-level-pill">${t(l, "meta.level", { l: level, m: up.maxLevel })}</span>
           </div>
-          <span class="relic-card-desc">${up.desc}</span>
+          <span class="relic-card-desc">${t(l, `meta.${up.id}.desc`)}</span>
         </div>
         <button type="button" class="meta-buy-btn" ${canBuy ? "" : "disabled"}>
           ${isMax ? "MAX" : `✧ ${cost}`}
@@ -340,6 +354,7 @@ export function createModalController({
   }
 
   function renderRelicsCatalog() {
+    const l = lang();
     relicsListEl.innerHTML = "";
     for (const relic of RELICS) {
       const owned = game.hasRelic(relic.id);
@@ -349,19 +364,19 @@ export function createModalController({
       const stateTag =
         relic.id === "shield" && owned
           ? game.state.shieldReady
-            ? " · Hazır"
-            : " · Kullanıldı"
+            ? ` · ${t(l, "relic.stateReady")}`
+            : ` · ${t(l, "relic.stateSpent")}`
           : owned
-            ? " · Aktif"
+            ? ` · ${t(l, "relic.stateActive")}`
             : "";
       card.innerHTML = `
         <div class="relic-card-icon" aria-hidden="true">${relic.icon}</div>
         <div class="relic-card-body">
           <div class="relic-card-head">
-            <span class="relic-card-title">${relic.name}${stateTag}</span>
-            <span class="rarity-badge">${rarity.label}</span>
+            <span class="relic-card-title">${t(l, `relic.${relic.id}.name`)}${stateTag}</span>
+            <span class="rarity-badge">${t(l, `rarity.${rarity.id}`)}</span>
           </div>
-          <span class="relic-card-desc">${relic.desc}</span>
+          <span class="relic-card-desc">${t(l, `relic.${relic.id}.desc`)}</span>
         </div>
       `;
       relicsListEl.appendChild(card);
@@ -369,6 +384,7 @@ export function createModalController({
   }
 
   function openRelicChoice(sourceTier = "standard") {
+    const l = lang();
     onResetInput?.();
     activePause = false;
     activeSubModal = null;
@@ -385,10 +401,10 @@ export function createModalController({
         <div class="relic-card-icon" aria-hidden="true">${relic.icon}</div>
         <div class="relic-card-body">
           <div class="relic-card-head">
-            <span class="relic-card-title">${relic.name}</span>
-            <span class="rarity-badge">${rarity.label}</span>
+            <span class="relic-card-title">${t(l, `relic.${relic.id}.name`)}</span>
+            <span class="rarity-badge">${t(l, `rarity.${rarity.id}`)}</span>
           </div>
-          <span class="relic-card-desc">${relic.desc}</span>
+          <span class="relic-card-desc">${t(l, `relic.${relic.id}.desc`)}</span>
         </div>
       `;
       btn.addEventListener("click", () => {
@@ -421,20 +437,21 @@ export function createModalController({
     activeChoiceModal = false;
     activeEndModal = "gameover";
 
+    const l = lang();
     const { solvedChunks, chunkCount } = game.getStats();
     goSolved.textContent = `${solvedChunks}/${chunkCount} Board`;
-    goMeta.textContent = `+${game.state.runMetaEarned || 0} Öz`;
+    goMeta.textContent = `+${game.state.runMetaEarned || 0} ${l === "en" ? "Essence" : "Öz"}`;
     goDist.textContent = String(game.state.maxDist || 0);
     goCombo.textContent = `×${game.state.maxCombo || 0}`;
     goRecordPill.hidden = !game.state.runNewRecord;
 
     const runRegions = game.state.runDiscoveredRegions || [];
-    goRegionsCount.textContent = `${runRegions.length} Bölge`;
+    goRegionsCount.textContent = `${runRegions.length} ${t(l, "home.regionWord")}`;
     goRegionsList.innerHTML = "";
     if (runRegions.length === 0) {
       const empty = document.createElement("span");
       empty.className = "report-empty";
-      empty.textContent = "Bu seferde yeni bölge keşfedilmedi.";
+      empty.textContent = t(l, "go.noRegions");
       goRegionsList.appendChild(empty);
     } else {
       for (const id of runRegions) {
@@ -453,7 +470,7 @@ export function createModalController({
     if (relics.length === 0) {
       const empty = document.createElement("span");
       empty.className = "report-empty";
-      empty.textContent = "Bu seferde yadigar toplanmadı.";
+      empty.textContent = t(l, "go.noRelics");
       goRelicsList.appendChild(empty);
     } else {
       for (const rid of relics) {
@@ -462,7 +479,7 @@ export function createModalController({
         const rarity = getRarityInfo(relic.rarity);
         const chip = document.createElement("span");
         chip.className = `report-relic-chip rarity-${rarity.id}`;
-        chip.textContent = `${relic.icon} ${relic.name}`;
+        chip.textContent = `${relic.icon} ${t(l, `relic.${relic.id}.name`)}`;
         goRelicsList.appendChild(chip);
       }
     }
@@ -480,7 +497,13 @@ export function createModalController({
   function syncStats() {
     const { solvedChunks, chunkCount } = game.getStats();
     const { bestSolvedChunks, totalSolvedChunks, metaCurrency } = game.state.flags;
-    pauseStatsEl.textContent = `Bu oyun: ${solvedChunks}/${chunkCount} · Rekor: ${bestSolvedChunks} · Öz: ✧${metaCurrency || 0} · Toplam: ${totalSolvedChunks}`;
+    pauseStatsEl.textContent = t(lang(), "pause.stats", {
+      s: solvedChunks,
+      c: chunkCount,
+      b: bestSolvedChunks,
+      m: metaCurrency || 0,
+      t: totalSolvedChunks,
+    });
   }
 
   function syncSettingsUI() {
@@ -564,12 +587,13 @@ export function createModalController({
         <div class="tut-hint">${hintText}</div>
       `;
     }
+    const l = lang();
     return `
       <div class="tut-loop-grid">
-        <div class="tut-loop-pill">♥ 3 Can</div>
-        <div class="tut-loop-pill">♛ 5. Dönüm</div>
-        <div class="tut-loop-pill">🛡 Yadigar</div>
-        <div class="tut-loop-pill">✧ Kalıcı Öz</div>
+        <div class="tut-loop-pill">${t(l, "tut.loop.hp")}</div>
+        <div class="tut-loop-pill">${t(l, "tut.loop.milestone")}</div>
+        <div class="tut-loop-pill">${t(l, "tut.loop.relic")}</div>
+        <div class="tut-loop-pill">${t(l, "tut.loop.essence")}</div>
       </div>
       <div class="tut-hint">${hintText}</div>
     `;
@@ -723,10 +747,10 @@ export function createModalController({
     onThemeChange(next);
   });
   document.getElementById("btn-mode-daily").addEventListener("click", () =>
-    onToast?.("Günlük Bulmaca yakında eklenecek!")
+    onToast?.(t(lang(), "toast.dailySoon"))
   );
   document.getElementById("btn-mode-free").addEventListener("click", () =>
-    onToast?.("Serbest Keşif modu yakında eklenecek!")
+    onToast?.(t(lang(), "toast.freeSoon"))
   );
   document.getElementById("btn-gameover-home").addEventListener("click", () => {
     closeEndModal();

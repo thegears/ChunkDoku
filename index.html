@@ -20,13 +20,13 @@
         <span id="stat-badge" class="stat-badge">0/1 bölge</span>
       </div>
       <div class="hud-actions">
-        <button id="btn-center" class="icon-btn" type="button" title="Aktif kareye dön (C)" aria-label="Aktif kareye dön">
+        <button id="btn-center" class="icon-btn" type="button" title="Aktif kareye dön (C)" data-i18n-title="hud.recenterTitle" aria-label="Aktif kareye dön" data-i18n-aria="hud.recenterTitle">
           <span aria-hidden="true">⌖</span>
         </button>
-        <button id="btn-undo" class="icon-btn" type="button" title="Geri al (Ctrl+Z)" aria-label="Geri al">
+        <button id="btn-undo" class="icon-btn" type="button" title="Geri al (Ctrl+Z)" data-i18n-title="hud.undoTitle" aria-label="Geri al" data-i18n-aria="hud.undoTitle">
           <span aria-hidden="true">↶</span>
         </button>
-        <button id="btn-pause" class="icon-btn" type="button" title="Menü (Esc)" aria-label="Durdur ve menüyü aç">
+        <button id="btn-pause" class="icon-btn" type="button" title="Menü (Esc)" data-i18n-title="hud.pauseTitle" aria-label="Menü" data-i18n-aria="hud.pauseTitle">
           <span aria-hidden="true">☰</span>
         </button>
       </div>
@@ -293,7 +293,7 @@
   <div id="stats-modal" class="modal-backdrop modal-meta" role="dialog" aria-modal="true" aria-labelledby="stats-title" hidden>
     <div class="modal-card">
       <div class="modal-header">
-        <h2 id="stats-title">İstatistikler</h2>
+        <h2 id="stats-title" data-i18n="stats.title">İstatistikler</h2>
         <button id="btn-stats-close" class="close-btn" type="button" aria-label="İstatistikleri kapat">✕</button>
       </div>
       <div id="stats-grid" class="stats-grid"></div>
@@ -305,8 +305,8 @@
     <div class="modal-card">
       <div class="modal-header">
         <div>
-          <h2 id="meta-title">Kalıcı Yükseltmeler</h2>
-          <p class="modal-subtitle">Bakiye: <strong id="meta-modal-balance">✧ 0</strong></p>
+          <h2 id="meta-title" data-i18n="meta.title">Kalıcı Yükseltmeler</h2>
+          <p class="modal-subtitle"><span data-i18n="meta.balance">Bakiye:</span> <strong id="meta-modal-balance">✧ 0</strong></p>
         </div>
         <button id="btn-meta-close" class="close-btn" type="button" aria-label="Mağazayı kapat">✕</button>
       </div>
@@ -319,8 +319,8 @@
     <div class="modal-card atlas-card">
       <div class="modal-header">
         <div>
-          <h2 id="atlas-title">Keşifler / Atlas</h2>
-          <p class="modal-subtitle"><strong id="atlas-progress">1/50</strong> bölge keşfedildi</p>
+          <h2 id="atlas-title" data-i18n="atlas.title">Keşifler / Atlas</h2>
+          <p class="modal-subtitle"><strong id="atlas-progress">1/50</strong> <span data-i18n="atlas.sub">bölge keşfedildi</span></p>
         </div>
         <button id="btn-atlas-close" class="close-btn" type="button" aria-label="Atlası kapat">✕</button>
       </div>
@@ -332,7 +332,7 @@
   <div id="relics-modal" class="modal-backdrop modal-sub" role="dialog" aria-modal="true" aria-labelledby="relics-title" hidden>
     <div class="modal-card">
       <div class="modal-header">
-        <h2 id="relics-title">Yadigarlar</h2>
+        <h2 id="relics-title" data-i18n="relics.title">Yadigarlar</h2>
         <button id="btn-relics-close" class="close-btn" type="button" aria-label="Yadigarları kapat">✕</button>
       </div>
       <div id="relics-list" class="relics-list"></div>
@@ -344,12 +344,12 @@
     <div class="modal-card">
       <div class="modal-header">
         <div>
-          <h2 id="relic-choice-title">Yadigar Seç</h2>
-          <p class="modal-subtitle">Seferin için 1 yadigar seç.</p>
+          <h2 id="relic-choice-title" data-i18n="choice.title">Yadigar Seç</h2>
+          <p class="modal-subtitle" data-i18n="choice.sub">Seferin için 1 yadigar seç.</p>
         </div>
       </div>
       <div id="relic-choice-list" class="relics-list"></div>
-      <button id="btn-relic-choice-skip" class="menu-btn" type="button">Atla</button>
+      <button id="btn-relic-choice-skip" class="menu-btn" type="button" data-i18n="choice.skip">Atla</button>
     </div>
   </div>
 
@@ -357,32 +357,32 @@
   <div id="gameover-modal" class="modal-backdrop modal-end" role="dialog" aria-modal="true" aria-labelledby="gameover-title" hidden>
     <div class="modal-card end-card tactical-panel">
       <div class="end-badge end-badge-loss" aria-hidden="true">✕</div>
-      <span id="go-record-pill" class="record-pill" hidden>★ YENİ REKOR!</span>
-      <h2 id="gameover-title" class="end-title">Keşif Raporu</h2>
-      <p class="modal-subtitle">Canların tükendi; kalıcı Öz ve keşiflerin korundu.</p>
+      <span id="go-record-pill" class="record-pill" data-i18n="go.record" hidden>★ YENİ REKOR!</span>
+      <h2 id="gameover-title" class="end-title" data-i18n="go.title">Keşif Raporu</h2>
+      <p class="modal-subtitle" data-i18n="go.sub">Canların tükendi; kalıcı Öz ve keşiflerin korundu.</p>
 
       <div class="summary-grid summary-grid-4">
         <div class="summary-item">
-          <span class="summary-label">Çözülen Board</span>
+          <span class="summary-label" data-i18n="go.solved">Çözülen Board</span>
           <span id="go-solved" class="summary-value">0 Board</span>
         </div>
         <div class="summary-item">
-          <span class="summary-label">Kazanılan Öz</span>
+          <span class="summary-label" data-i18n="go.meta">Kazanılan Öz</span>
           <span id="go-meta" class="summary-value summary-gold">+0 Öz</span>
         </div>
         <div class="summary-item">
-          <span class="summary-label">En Uzak Mesafe</span>
+          <span class="summary-label" data-i18n="go.dist">En Uzak Mesafe</span>
           <span id="go-dist" class="summary-value">0</span>
         </div>
         <div class="summary-item">
-          <span class="summary-label">En Yüksek Kombo</span>
+          <span class="summary-label" data-i18n="go.combo">En Yüksek Kombo</span>
           <span id="go-combo" class="summary-value">×0</span>
         </div>
       </div>
 
       <div class="report-section">
         <div class="report-head">
-          <span class="report-title">Bu Run'da Keşfedilen Bölgeler</span>
+          <span class="report-title" data-i18n="go.regions">Bu Run'da Keşfedilen Bölgeler</span>
           <span id="go-regions-count" class="report-count">0 Bölge</span>
         </div>
         <div id="go-regions-list" class="report-chips"></div>
@@ -390,15 +390,15 @@
 
       <div class="report-section">
         <div class="report-head">
-          <span class="report-title">Kullanılan Yadigarlar</span>
+          <span class="report-title" data-i18n="go.relics">Kullanılan Yadigarlar</span>
           <span id="go-relics-count" class="report-count">0/3</span>
         </div>
         <div id="go-relics-list" class="report-relics"></div>
       </div>
 
       <div class="modal-menu">
-        <button id="btn-gameover-restart" class="menu-btn menu-btn-primary" type="button">Yeni Sefer Başlat</button>
-        <button id="btn-gameover-home" class="menu-btn" type="button">Ana Menüye Dön</button>
+        <button id="btn-gameover-restart" class="menu-btn menu-btn-primary" type="button" data-i18n="go.newRun">Yeni Sefer Başlat</button>
+        <button id="btn-gameover-home" class="menu-btn" type="button" data-i18n="go.home">Ana Menüye Dön</button>
       </div>
     </div>
   </div>
