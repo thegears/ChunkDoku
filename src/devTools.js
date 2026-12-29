@@ -109,13 +109,11 @@ export function mountDevSection(container, { game, camera, callbacks }) {
       }
     }
     callbacks.onRefresh();
-    if (lastResult?.triggerVictory) {
-      callbacks.onOpenVictory();
-    } else if (lastResult?.newlySolved?.length > 0) {
+    if (lastResult?.newlySolved?.length > 0) {
       callbacks.onOpenRelicChoice();
       callbacks.onToast(
         chunk.isBoss
-          ? `DEV: Boss parça çözüldü (+${lastResult?.reward || 150} Enerji)`
+          ? `DEV: Dönüm Noktası çözüldü! (+${lastResult?.reward || 150} Enerji)`
           : "DEV: Parça çözüldü — bir yadigar seç!"
       );
     }
@@ -184,10 +182,6 @@ export function mountDevSection(container, { game, camera, callbacks }) {
     } else {
       callbacks.onToast("DEV: Boss chunk oluşturulamadı.");
     }
-  });
-
-  addBtn("Victory Testi", () => {
-    callbacks.onOpenVictory();
   });
 
   addBtn("Game Over Testi", () => {

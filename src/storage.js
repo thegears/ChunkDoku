@@ -11,6 +11,7 @@ const DEFAULT_FLAGS = {
   tutorialSeen: false,
   bestChunks: 0,
   bestSolvedChunks: 0,
+  bestMaxDist: 0,
   bestScore: 0,
   totalSolvedChunks: 0,
   metaCurrency: 0,
@@ -69,10 +70,11 @@ export function saveGameState(state) {
     energy: state.energy,
     combo: state.combo,
     maxCombo: state.maxCombo,
+    maxDist: state.maxDist || 0,
+    runNewRecord: Boolean(state.runNewRecord),
     relics: Array.isArray(state.relics) ? state.relics.slice(0, 3) : [],
     shieldReady: Boolean(state.shieldReady),
     gameOver: Boolean(state.gameOver),
-    victoryShown: Boolean(state.victoryShown),
   });
 }
 
@@ -133,6 +135,7 @@ export function loadFlags() {
         ? saved.bestSolvedChunks
         : 0,
     bestSolvedChunks: Number.isFinite(saved.bestSolvedChunks) ? saved.bestSolvedChunks : 0,
+    bestMaxDist: Number.isFinite(saved.bestMaxDist) ? saved.bestMaxDist : 0,
     bestScore: Number.isFinite(saved.bestScore) ? saved.bestScore : 0,
     totalSolvedChunks: Number.isFinite(saved.totalSolvedChunks) ? saved.totalSolvedChunks : 0,
     metaCurrency: Number.isFinite(saved.metaCurrency) ? Math.max(0, Math.floor(saved.metaCurrency)) : 0,
@@ -151,6 +154,7 @@ export function saveFlags(flags) {
     tutorialSeen: Boolean(flags.tutorialSeen),
     bestChunks: Math.max(0, Math.floor(flags.bestChunks || 0)),
     bestSolvedChunks: Math.max(0, Math.floor(flags.bestSolvedChunks || 0)),
+    bestMaxDist: Math.max(0, Math.floor(flags.bestMaxDist || 0)),
     bestScore: Math.max(0, Math.floor(flags.bestScore || 0)),
     totalSolvedChunks: Math.max(0, Math.floor(flags.totalSolvedChunks || 0)),
     metaCurrency: Math.max(0, Math.floor(flags.metaCurrency || 0)),

@@ -51,10 +51,11 @@ export function createGameState() {
     energy: 0,
     combo: 0,
     maxCombo: 0,
+    maxDist: 0,
+    runNewRecord: false,
     relics: [], // equipped relic IDs (max 3)
     shieldReady: false,
     gameOver: false,
-    victoryShown: false,
     lastErrorFlash: null, // { gx, gy, at }
     settings: loadSettings(),
     flags: loadFlags(),
@@ -262,8 +263,17 @@ export function createGameState() {
       flagsDirty = true;
     }
 
+    const chunkDist = Math.round(Math.hypot(cx, cy));
+    if (chunkDist > state.maxDist) state.maxDist = chunkDist;
+    if (state.maxDist > state.flags.bestMaxDist) {
+      state.flags.bestMaxDist = state.maxDist;
+      state.runNewRecord = true;
+      flagsDirty = true;
+    }
+
     if (state.chunks.size > state.flags.bestChunks) {
       state.flags.bestChunks = state.chunks.size;
+      if (state.chunks.size > 1) state.runNewRecord = true;
       flagsDirty = true;
     }
     if (flagsDirty) saveFlags(state.flags);
@@ -315,28 +325,28 @@ export function createGameState() {
 
   function setValue(gx, gy, num) {
     if (state.gameOver) {
-      return { changed: false, wrongEntry: false, newlySolved: [], reward: 0, triggerGameOver: false, triggerVictory: false };
+      return { changed: false, wrongEntry: false, newlySolved: [], reward: 0, triggerGameOver: false, milestoneSolved: false };
     }
     const cell = getCell(gx, gy);
     if (!cell || cell.fixed) {
-      return { changed: false, wrongEntry: false, newlySolved: [], reward: 0, triggerGameOver: false, triggerVictory: false };
+      return { changed: false, wrongEntry: false, newlySolved: [], reward: 0, triggerGameOver: false, milestoneSolved: false };
     }
 
     if (state.noteMode && num >= 1 && num <= 9) {
       if (cell.value !== 0) {
-        return { changed: false, wrongEntry: false, newlySolved: [], reward: 0, triggerGameOver: false, triggerVictory: false };
+        return { changed: false, wrongEntry: false, newlySolved: [], reward: 0, triggerGameOver: false, milestoneSolved: false };
       }
       const prevNotes = Array.from(cell.notes);
       if (cell.notes.has(num)) cell.notes.delete(num);
       else cell.notes.add(num);
       state.undoStack.push({ key: cellKey(gx, gy), prevValue: cell.value, prevNotes });
       saveGameState(state);
-      return { changed: true, wrongEntry: false, newlySolved: [], reward: 0, triggerGameOver: false, triggerVictory: false };
+      return { changed: true, wrongEntry: false, newlySolved: [], reward: 0, triggerGameOver: false, milestoneSolved: false };
     }
 
     const nextValue = num === 0 ? 0 : num;
     if (cell.value === nextValue && cell.notes.size === 0) {
-      return { changed: false, wrongEntry: false, newlySolved: [], reward: 0, triggerGameOver: false, triggerVictory: false };
+      return { changed: false, wrongEntry: false, newlySolved: [], reward: 0, triggerGameOver: false, milestoneSolved: false };
     }
 
     state.undoStack.push({
@@ -358,7 +368,7 @@ export function createGameState() {
     let shieldBlocked = false;
     let comboBonus = 0;
     let triggerGameOver = false;
-    let triggerVictory = false;
+    let milestoneSolved = false;
     let reward = 0;
 
     // Update roguelike run metrics (HP, shield, energy, combo)
@@ -451,9 +461,8 @@ export function createGameState() {
         if (chunk.isBoss || tierCfg.relicChance >= 1 || Math.random() < tierCfg.relicChance) {
           offerRelic = true;
         }
-        if (chunk.isBoss && chunk.index === BOSS_EVERY && !state.victoryShown) {
-          state.victoryShown = true;
-          triggerVictory = true;
+        if (chunk.isBoss) {
+          milestoneSolved = true;
         }
       }
     }
@@ -493,8 +502,8 @@ export function createGameState() {
       rewardSourceTier,
       reward,
       metaEarned,
+      milestoneSolved,
       triggerGameOver,
-      triggerVictory,
     };
   }
 
@@ -531,10 +540,11 @@ export function createGameState() {
     state.energy = 0;
     state.combo = 0;
     state.maxCombo = 0;
+    state.maxDist = 0;
+    state.runNewRecord = false;
     state.relics = [];
     state.shieldReady = metaBonuses.startsWithShield;
     state.gameOver = false;
-    state.victoryShown = false;
     state.lastErrorFlash = null;
     state.devPreviewGhosts = false;
     addChunk(0, 0);
@@ -606,12 +616,13 @@ export function createGameState() {
       state.energy = Number.isFinite(saved.energy) ? saved.energy : 0;
       state.combo = Number.isFinite(saved.combo) ? saved.combo : 0;
       state.maxCombo = Number.isFinite(saved.maxCombo) ? saved.maxCombo : 0;
+      state.maxDist = Number.isFinite(saved.maxDist) ? saved.maxDist : 0;
+      state.runNewRecord = Boolean(saved.runNewRecord);
       state.relics = Array.isArray(saved.relics)
         ? saved.relics.filter((id) => RELIC_BY_ID[id]).slice(0, MAX_RELIC_SLOTS)
         : [];
       state.shieldReady = Boolean(saved.shieldReady);
       state.gameOver = Boolean(saved.gameOver);
-      state.victoryShown = Boolean(saved.victoryShown);
     } else {
       addChunk(0, 0);
     }

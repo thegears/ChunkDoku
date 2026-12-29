@@ -1,6 +1,6 @@
 import { TRANSITION_FAILSAFE_MS } from "./constants.js";
 import { META_UPGRADES, getUpgradeCost } from "./meta.js";
-import { REGIONS } from "./regions.js";
+import { REGIONS, getRegionAtChunk, getRegionById } from "./regions.js";
 import { RELICS, getRarityInfo, getRelicById, pickRelicChoices } from "./relics.js";
 
 const TUTORIAL_STEPS = [
@@ -33,12 +33,21 @@ export function createModalController({
   onRestartRun,
   onRelicPicked,
   onMetaPurchased,
+  onToast,
 }) {
   const mainMenuModal = document.getElementById("main-menu-modal");
   const metaModal = document.getElementById("meta-modal");
+  const statsModal = document.getElementById("stats-modal");
+  const statsGridEl = document.getElementById("stats-grid");
   const homeMetaCurrencyEl = document.getElementById("home-meta-currency");
+  const homeBestPillEl = document.getElementById("home-best-pill");
+  const homeDistPillEl = document.getElementById("home-dist-pill");
   const btnHomePlay = document.getElementById("btn-home-play");
+  const ctaTitleEl = document.getElementById("cta-title");
+  const ctaMetaEl = document.getElementById("cta-meta");
   const btnHomeNew = document.getElementById("btn-home-new");
+  const homeAtlasSubEl = document.getElementById("home-atlas-sub");
+  const homeMetaSubEl = document.getElementById("home-meta-sub");
   const metaBalanceEl = document.getElementById("meta-modal-balance");
   const metaListEl = document.getElementById("meta-list");
   const atlasModal = document.getElementById("atlas-modal");
@@ -54,16 +63,14 @@ export function createModalController({
   const relicsListEl = document.getElementById("relics-list");
   const relicChoiceListEl = document.getElementById("relic-choice-list");
   const gameoverModal = document.getElementById("gameover-modal");
-  const victoryModal = document.getElementById("victory-modal");
   const pauseStatsEl = document.getElementById("pause-stats");
   const pauseDevSlot = document.getElementById("pause-dev-slot");
 
   const goChunks = document.getElementById("go-chunks");
+  const goRegions = document.getElementById("go-regions");
+  const goDist = document.getElementById("go-dist");
   const goScore = document.getElementById("go-score");
-  const goCombo = document.getElementById("go-combo");
-  const vicChunks = document.getElementById("vic-chunks");
-  const vicScore = document.getElementById("vic-score");
-  const vicCombo = document.getElementById("vic-combo");
+  const goRecordPill = document.getElementById("go-record-pill");
 
   const themeButtons = document.querySelectorAll("[data-theme-option]");
   const toggleErrors = document.getElementById("toggle-errors");
@@ -78,12 +85,11 @@ export function createModalController({
   let activeHome = false;
   let activeMeta = false;
   let activeAtlas = false;
+  let activeStats = false;
   let activePause = false;
   let activeSubModal = null; // "settings" | "tutorial" | "relics" | null
   let activeChoiceModal = false;
-  let pendingChoiceAfterVictory = false;
-  let pendingChoiceTier = "boss";
-  let activeEndModal = null; // "gameover" | "victory" | null
+  let activeEndModal = null; // "gameover" | null
   let returnTarget = null; // "pause" | "home" | null
   let tutorialStep = 0;
   let isTransitioning = false;
@@ -116,23 +122,77 @@ export function createModalController({
     mainMenuModal.hidden = !activeHome;
     metaModal.hidden = !activeMeta;
     atlasModal.hidden = !activeAtlas;
+    statsModal.hidden = !activeStats;
     pauseModal.hidden = !activePause;
     settingsModal.hidden = activeSubModal !== "settings";
     tutorialModal.hidden = activeSubModal !== "tutorial";
     relicsModal.hidden = activeSubModal !== "relics";
     relicChoiceModal.hidden = !activeChoiceModal;
     gameoverModal.hidden = activeEndModal !== "gameover";
-    victoryModal.hidden = activeEndModal !== "victory";
     onBlockChange?.();
   }
 
   function syncHomeUI() {
-    homeMetaCurrencyEl.textContent = String(game.state.flags.metaCurrency || 0);
+    const flags = game.state.flags;
+    const found = flags.discoveredRegions || ["origin_haven"];
+    const lastRegion = getRegionById(found[found.length - 1]);
+    const active = game.getActiveChunk();
+    const activeRegion = getRegionAtChunk(active.cx, active.cy);
     const hasRun = game.hasActiveRun();
-    btnHomePlay.textContent = hasRun ? "Devam Et" : "Oyna";
+
+    homeMetaCurrencyEl.textContent = String(flags.metaCurrency || 0);
+    homeBestPillEl.textContent = `En İyi: ${Math.max(1, flags.bestChunks || 0)} Bölge`;
+    homeDistPillEl.textContent = `⌖ ${flags.bestMaxDist || 0}`;
+
+    ctaTitleEl.textContent = hasRun ? "Devam Et" : "Seferi Başlat";
+    ctaMetaEl.textContent = hasRun
+      ? `${activeRegion.name} · ${game.state.chunks.size} Bölge · ♥ ${game.state.hp}/${game.state.maxHp} · ◆ ${game.state.energy}`
+      : "Sonsuz haritada ilk bölgeni aç";
     btnHomeNew.hidden = !hasRun;
-    const found = (game.state.flags.discoveredRegions || []).length;
-    if (btnHomeAtlas) btnHomeAtlas.textContent = `Keşifler / Atlas (${found}/${REGIONS.length})`;
+
+    homeAtlasSubEl.textContent = `${found.length}/${REGIONS.length} · ${lastRegion.name}`;
+    const totalLvl = Object.values(flags.metaUpgrades || {}).reduce((s, v) => s + v, 0);
+    const maxTotalLvl = META_UPGRADES.reduce((s, u) => s + u.maxLevel, 0);
+    homeMetaSubEl.textContent = `Sv ${totalLvl}/${maxTotalLvl} · Bonuslar`;
+  }
+
+  function renderStatsModal() {
+    const flags = game.state.flags;
+    const items = [
+      ["En Büyük Harita", `${flags.bestChunks || 0} Bölge`],
+      ["Keşfedilen", `${(flags.discoveredRegions || []).length}/${REGIONS.length}`],
+      ["En Uzak Mesafe", String(flags.bestMaxDist || 0)],
+      ["En Yüksek Skor", String(flags.bestScore || 0)],
+      ["Toplam Çözülen", String(flags.totalSolvedChunks || 0)],
+      ["Kalıcı Öz", `✧ ${flags.metaCurrency || 0}`],
+    ];
+    statsGridEl.innerHTML = items
+      .map(
+        ([label, value]) =>
+          `<div class="summary-item"><span class="summary-label">${label}</span><span class="summary-value">${value}</span></div>`
+      )
+      .join("");
+  }
+
+  function openStats() {
+    onResetInput?.();
+    returnTarget = "home";
+    activeHome = false;
+    activeStats = true;
+    renderStatsModal();
+    syncBodyVisibility();
+    pulseTransition();
+  }
+
+  function closeStats() {
+    activeStats = false;
+    if (returnTarget === "home") {
+      activeHome = true;
+      syncHomeUI();
+    }
+    returnTarget = null;
+    syncBodyVisibility();
+    pulseTransition();
   }
 
   function renderAtlasModal() {
@@ -330,44 +390,27 @@ export function createModalController({
     pulseTransition();
   }
 
-  function fillSummary(chunksEl, scoreEl, comboEl) {
-    chunksEl.textContent = String(game.state.chunks.size);
-    scoreEl.textContent = String(game.state.energy);
-    comboEl.textContent = `×${game.state.maxCombo}`;
-  }
-
   function openGameOver() {
     onResetInput?.();
-    activePause = false;
-    activeSubModal = null;
-    activeEndModal = "gameover";
-    fillSummary(goChunks, goScore, goCombo);
-    syncBodyVisibility();
-    pulseTransition();
-  }
-
-  function openVictory({ queueRelicChoice = false, sourceTier = "boss" } = {}) {
-    onResetInput?.();
+    activeHome = false;
+    activeMeta = false;
+    activeAtlas = false;
+    activeStats = false;
     activePause = false;
     activeSubModal = null;
     activeChoiceModal = false;
-    activeEndModal = "victory";
-    pendingChoiceAfterVictory = Boolean(queueRelicChoice);
-    pendingChoiceTier = sourceTier;
-    fillSummary(vicChunks, vicScore, vicCombo);
+    activeEndModal = "gameover";
+    goChunks.textContent = String(game.state.chunks.size);
+    goRegions.textContent = `${(game.state.flags.discoveredRegions || []).length}/${REGIONS.length}`;
+    goDist.textContent = String(game.state.maxDist || 0);
+    goScore.textContent = String(game.state.energy || 0);
+    goRecordPill.hidden = !game.state.runNewRecord;
     syncBodyVisibility();
     pulseTransition();
   }
 
-  function closeEndModal({ allowQueuedChoice = false } = {}) {
+  function closeEndModal() {
     activeEndModal = null;
-    const showChoice = allowQueuedChoice && pendingChoiceAfterVictory;
-    const tier = pendingChoiceTier;
-    pendingChoiceAfterVictory = false;
-    if (showChoice) {
-      openRelicChoice(tier);
-      return;
-    }
     syncBodyVisibility();
     pulseTransition();
   }
@@ -456,12 +499,12 @@ export function createModalController({
   function handleEscape() {
     if (activeChoiceModal) {
       closeRelicChoice();
+    } else if (activeStats) {
+      closeStats();
     } else if (activeAtlas) {
       closeAtlas();
     } else if (activeMeta) {
       closeMetaShop();
-    } else if (activeEndModal === "victory") {
-      closeEndModal({ allowQueuedChoice: true });
     } else if (activeEndModal === "gameover") {
       return;
     } else if (activeSubModal) {
@@ -501,6 +544,29 @@ export function createModalController({
   );
   btnHomeAtlas?.addEventListener("click", openAtlas);
   document.getElementById("btn-atlas-close").addEventListener("click", closeAtlas);
+  document.getElementById("btn-home-stats").addEventListener("click", openStats);
+  document.getElementById("btn-stats-close").addEventListener("click", closeStats);
+  document.getElementById("btn-home-achievements").addEventListener("click", openAtlas);
+  document.getElementById("btn-home-relics").addEventListener("click", () =>
+    openSubModal("relics", { fromHome: true })
+  );
+  document.getElementById("btn-home-quick-theme").addEventListener("click", () => {
+    const order = ["slate", "ocean", "light"];
+    const next = order[(order.indexOf(game.getActiveTheme()) + 1) % order.length];
+    game.state.devPreviewTheme = null;
+    game.updateSettings({ theme: next });
+    onThemeChange(next);
+  });
+  document.getElementById("btn-mode-daily").addEventListener("click", () =>
+    onToast?.("Günlük Bulmaca yakında eklenecek!")
+  );
+  document.getElementById("btn-mode-free").addEventListener("click", () =>
+    onToast?.("Serbest Keşif modu yakında eklenecek!")
+  );
+  document.getElementById("btn-gameover-home").addEventListener("click", () => {
+    closeEndModal();
+    openHome();
+  });
   document.getElementById("btn-home-tutorial").addEventListener("click", () =>
     openSubModal("tutorial", { fromHome: true })
   );
@@ -525,13 +591,6 @@ export function createModalController({
   document.getElementById("btn-settings-close").addEventListener("click", closeSubModal);
   document.getElementById("btn-tut-close").addEventListener("click", closeSubModal);
   document.getElementById("btn-gameover-restart").addEventListener("click", () => {
-    closeEndModal();
-    onRestartRun?.();
-  });
-  document.getElementById("btn-victory-continue").addEventListener("click", () =>
-    closeEndModal({ allowQueuedChoice: true })
-  );
-  document.getElementById("btn-victory-restart").addEventListener("click", () => {
     closeEndModal();
     onRestartRun?.();
   });
@@ -574,7 +633,6 @@ export function createModalController({
     openPause,
     closePause,
     openGameOver,
-    openVictory,
     openRelicChoice,
     closeEndModal,
     openTutorialFirstVisit: () => openSubModal("tutorial", { fromHome: true }),
@@ -584,6 +642,7 @@ export function createModalController({
       activeHome ||
       activeMeta ||
       activeAtlas ||
+      activeStats ||
       activePause ||
       activeSubModal !== null ||
       activeChoiceModal ||

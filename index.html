@@ -35,6 +35,7 @@
       <span id="stat-hp" class="rl-pill rl-hp" title="Can (HP)">♥ 3/3</span>
       <span id="stat-energy" class="rl-pill rl-energy" title="Altın / Enerji">◆ 0</span>
       <span id="stat-combo" class="rl-pill rl-combo" title="Kombo">⚡ ×0</span>
+      <span id="stat-regions" class="rl-pill rl-regions" title="Keşfedilen Bölgeler">◈ 1/36</span>
     </div>
   </header>
 
@@ -146,27 +147,103 @@
     </div>
   </div>
 
-  <!-- Main Menu Overlay (z-index: 50) -->
+  <!-- Tactical Main Menu Overlay (z-index: 50) -->
   <div id="main-menu-modal" class="modal-backdrop modal-menu-home" role="dialog" aria-modal="true" aria-labelledby="home-title" hidden>
-    <div class="modal-card home-card">
-      <div class="home-head">
-        <div class="home-logo-mark" aria-hidden="true">⊞</div>
-        <h1 id="home-title" class="home-title">ChunkDoku</h1>
-        <p class="home-tagline">Sonsuz Harita · Roguelike Sudoku</p>
-        <div class="meta-balance-pill" title="Kalıcı Öz / Altın">
+    <div class="modal-card home-card tactical-panel">
+      <!-- 1) Top Pill Strip -->
+      <div class="home-pill-strip">
+        <span id="home-best-pill" class="home-pill">En İyi: 1 Bölge</span>
+        <span class="home-pill home-pill-gold" title="Kalıcı Öz">
           <span aria-hidden="true">✧</span>
           <span id="home-meta-currency">0</span>
-          <span class="meta-balance-label">Öz</span>
+        </span>
+        <span id="home-dist-pill" class="home-pill" title="En Uzak Mesafe">⌖ 0</span>
+        <button id="btn-home-quick-theme" class="home-pill-icon" type="button" title="Tema değiştir" aria-label="Tema değiştir">◐</button>
+      </div>
+
+      <!-- 2) Logo & Title -->
+      <div class="home-head">
+        <div class="home-logo-mark" aria-hidden="true">
+          <svg viewBox="0 0 48 48" width="38" height="38" fill="none">
+            <rect x="4" y="4" width="22" height="22" rx="4" stroke="currentColor" stroke-width="2.6" fill="rgba(56,189,248,0.16)" />
+            <rect x="22" y="22" width="22" height="22" rx="4" stroke="currentColor" stroke-width="2.6" fill="rgba(56,189,248,0.16)" />
+            <rect x="18" y="18" width="12" height="12" rx="2.5" stroke="#34d399" stroke-width="2.2" fill="rgba(52,211,153,0.28)" />
+          </svg>
         </div>
+        <h1 id="home-title" class="home-title">ChunkDoku</h1>
+        <p class="home-tagline">Sonsuz Sudoku Keşif Atlası</p>
       </div>
-      <div class="modal-menu">
-        <button id="btn-home-play" class="menu-btn menu-btn-primary" type="button">Devam Et</button>
-        <button id="btn-home-new" class="menu-btn" type="button">Yeni Run</button>
-        <button id="btn-home-meta" class="menu-btn" type="button">Kalıcı Yükseltmeler</button>
-        <button id="btn-home-atlas" class="menu-btn" type="button">Keşifler / Atlas</button>
-        <button id="btn-home-tutorial" class="menu-btn" type="button">Nasıl Oynanır</button>
-        <button id="btn-home-settings" class="menu-btn" type="button">Ayarlar</button>
+
+      <!-- 3) Primary Action Card -->
+      <button id="btn-home-play" class="cta-card" type="button">
+        <div class="cta-card-body">
+          <span id="cta-title" class="cta-title">Devam Et</span>
+          <span id="cta-meta" class="cta-meta">Merkez Limanı · 1 Bölge · ♥ 3/3 · ◆ 0</span>
+        </div>
+        <span class="cta-arrow" aria-hidden="true">▶</span>
+      </button>
+      <button id="btn-home-new" class="menu-btn home-new-btn" type="button">Yeni Sefer Başlat</button>
+
+      <!-- 4) 2-Column Feature Cards -->
+      <div class="home-feature-grid">
+        <button id="btn-home-atlas" class="feature-card feature-cyan" type="button">
+          <span class="feature-icon" aria-hidden="true">🧭</span>
+          <span class="feature-title">Bölgeler / Atlas</span>
+          <span id="home-atlas-sub" class="feature-sub">1/36 · Merkez Limanı</span>
+        </button>
+        <button id="btn-home-meta" class="feature-card feature-amber" type="button">
+          <span class="feature-icon" aria-hidden="true">✦</span>
+          <span class="feature-title">Yükseltmeler</span>
+          <span id="home-meta-sub" class="feature-sub">Sv 0/9 · Bonuslar</span>
+        </button>
       </div>
+
+      <!-- 5) Future Mode Strip -->
+      <div class="home-mode-strip">
+        <button id="btn-mode-daily" class="mode-strip-btn" type="button">
+          <span>Günlük Bulmaca</span>
+          <span class="soon-pill">Yakında</span>
+        </button>
+        <button id="btn-mode-free" class="mode-strip-btn" type="button">
+          <span>Serbest Keşif</span>
+          <span class="soon-pill">Yakında</span>
+        </button>
+      </div>
+
+      <!-- 6) 5-Icon Bottom Dock -->
+      <nav class="home-dock" aria-label="Alt menü">
+        <button id="btn-home-stats" class="dock-btn" type="button">
+          <span class="dock-icon" aria-hidden="true">📊</span>
+          <span class="dock-label">İstatistik</span>
+        </button>
+        <button id="btn-home-achievements" class="dock-btn" type="button">
+          <span class="dock-icon" aria-hidden="true">🏆</span>
+          <span class="dock-label">Başarım</span>
+        </button>
+        <button id="btn-home-relics" class="dock-btn" type="button">
+          <span class="dock-icon" aria-hidden="true">🛡</span>
+          <span class="dock-label">Yadigar</span>
+        </button>
+        <button id="btn-home-tutorial" class="dock-btn" type="button">
+          <span class="dock-icon" aria-hidden="true">?</span>
+          <span class="dock-label">Rehber</span>
+        </button>
+        <button id="btn-home-settings" class="dock-btn" type="button">
+          <span class="dock-icon" aria-hidden="true">⚙</span>
+          <span class="dock-label">Ayarlar</span>
+        </button>
+      </nav>
+    </div>
+  </div>
+
+  <!-- Stats Sub-Modal (z-index: 62) -->
+  <div id="stats-modal" class="modal-backdrop modal-meta" role="dialog" aria-modal="true" aria-labelledby="stats-title" hidden>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="stats-title">İstatistikler</h2>
+        <button id="btn-stats-close" class="close-btn" type="button" aria-label="İstatistikleri kapat">✕</button>
+      </div>
+      <div id="stats-grid" class="stats-grid"></div>
     </div>
   </div>
 
@@ -227,49 +304,30 @@
   <div id="gameover-modal" class="modal-backdrop modal-end" role="dialog" aria-modal="true" aria-labelledby="gameover-title" hidden>
     <div class="modal-card end-card">
       <div class="end-badge end-badge-loss" aria-hidden="true">✕</div>
+      <span id="go-record-pill" class="record-pill" hidden>★ YENİ REKOR!</span>
       <h2 id="gameover-title" class="end-title">Sefer Sona Erdi</h2>
-      <p class="modal-subtitle">Canların tükendi.</p>
-      <div class="summary-grid">
+      <p class="modal-subtitle">Canların tükendi, ancak keşiflerin kalıcı.</p>
+      <div class="summary-grid summary-grid-4">
         <div class="summary-item">
-          <span class="summary-label">Bölge</span>
+          <span class="summary-label">Harita</span>
           <span id="go-chunks" class="summary-value">1</span>
+        </div>
+        <div class="summary-item">
+          <span class="summary-label">Keşif</span>
+          <span id="go-regions" class="summary-value">1/36</span>
+        </div>
+        <div class="summary-item">
+          <span class="summary-label">Uzaklık</span>
+          <span id="go-dist" class="summary-value">0</span>
         </div>
         <div class="summary-item">
           <span class="summary-label">Skor</span>
           <span id="go-score" class="summary-value">0</span>
         </div>
-        <div class="summary-item">
-          <span class="summary-label">Maks Kombo</span>
-          <span id="go-combo" class="summary-value">×0</span>
-        </div>
-      </div>
-      <button id="btn-gameover-restart" class="menu-btn menu-btn-primary" type="button">Yeniden Başlat</button>
-    </div>
-  </div>
-
-  <!-- Victory Modal (z-index: 70) -->
-  <div id="victory-modal" class="modal-backdrop modal-end" role="dialog" aria-modal="true" aria-labelledby="victory-title" hidden>
-    <div class="modal-card end-card">
-      <div class="end-badge end-badge-win" aria-hidden="true">★</div>
-      <h2 id="victory-title" class="end-title">Run Kazanıldı!</h2>
-      <p class="modal-subtitle">5. Çekirdek (Boss) parçasını fethettin.</p>
-      <div class="summary-grid">
-        <div class="summary-item">
-          <span class="summary-label">Bölge</span>
-          <span id="vic-chunks" class="summary-value">5</span>
-        </div>
-        <div class="summary-item">
-          <span class="summary-label">Skor</span>
-          <span id="vic-score" class="summary-value">0</span>
-        </div>
-        <div class="summary-item">
-          <span class="summary-label">Maks Kombo</span>
-          <span id="vic-combo" class="summary-value">×0</span>
-        </div>
       </div>
       <div class="modal-menu">
-        <button id="btn-victory-continue" class="menu-btn menu-btn-primary" type="button">Sonsuza Devam Et</button>
-        <button id="btn-victory-restart" class="menu-btn" type="button">Yeni Run Başlat</button>
+        <button id="btn-gameover-restart" class="menu-btn menu-btn-primary" type="button">Yeni Sefer Başlat</button>
+        <button id="btn-gameover-home" class="menu-btn" type="button">Ana Menüye Dön</button>
       </div>
     </div>
   </div>

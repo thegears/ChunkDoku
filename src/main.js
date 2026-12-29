@@ -4,6 +4,7 @@ import { mountDevSection } from "./devTools.js";
 import { attachInput } from "./input.js";
 import { createModalController } from "./modals.js";
 import { getRarityInfo, getRelicById } from "./relics.js";
+import { REGIONS } from "./regions.js";
 import { createRenderer } from "./renderer.js";
 import { createGameState } from "./state.js";
 
@@ -12,6 +13,7 @@ const statBadge = document.getElementById("stat-badge");
 const statHp = document.getElementById("stat-hp");
 const statEnergy = document.getElementById("stat-energy");
 const statCombo = document.getElementById("stat-combo");
+const statRegions = document.getElementById("stat-regions");
 const relicSlots = document.querySelectorAll(".relic-slot");
 const toastEl = document.getElementById("toast");
 const btnCenter = document.getElementById("btn-center");
@@ -62,6 +64,9 @@ function updateHud() {
   statHp.textContent = `♥ ${game.state.hp}/${game.state.maxHp}`;
   statEnergy.textContent = `◆ ${game.state.energy}`;
   statCombo.textContent = `⚡ ×${game.state.combo}`;
+  if (statRegions) {
+    statRegions.textContent = `◈ ${(game.state.flags.discoveredRegions || []).length}/${REGIONS.length}`;
+  }
   btnNotes.classList.toggle("is-active", game.state.noteMode);
   btnNotes.setAttribute("aria-pressed", String(game.state.noteMode));
 
@@ -119,6 +124,7 @@ const modals = createModalController({
     showToast(`${res.upgrade.icon} ${res.upgrade.name} Sv.${res.level} açıldı!`);
     refresh();
   },
+  onToast: showToast,
 });
 
 // DEV section is strictly mounted only on 10.* local network hosts
@@ -131,7 +137,6 @@ mountDevSection(modals.pauseDevSlot, {
     onRefresh: refresh,
     onToast: showToast,
     onClosePauseForTest: () => modals.closePause(),
-    onOpenVictory: () => modals.openVictory({ queueRelicChoice: true }),
     onOpenGameOver: () => modals.openGameOver(),
     onOpenRelicChoice: () => modals.openRelicChoice(),
   },
@@ -168,11 +173,11 @@ function handleNumberInput(num) {
         renderer.triggerFogClear(chunk.cx + dx, chunk.cy + dy);
       }
     }
-    const solvedBoss = result.newlySolved.some((c) => c.isBoss);
+    const solvedMilestone = result.milestoneSolved || result.newlySolved.some((c) => c.isBoss);
     const metaMsg = result.metaEarned > 0 ? ` · +${result.metaEarned} Öz` : "";
     showToast(
-      solvedBoss
-        ? `Boss çözüldü! +${result.reward} Enerji${metaMsg}`
+      solvedMilestone
+        ? `♛ Dönüm Noktası fethedildi! +${result.reward} Enerji${metaMsg}`
         : `Parça çözüldü! +${result.reward} Enerji${metaMsg}`
     );
   }
@@ -180,8 +185,6 @@ function handleNumberInput(num) {
 
   if (result.triggerGameOver) {
     modals.openGameOver();
-  } else if (result.triggerVictory) {
-    modals.openVictory({ queueRelicChoice: true, sourceTier: result.rewardSourceTier });
   } else if (result.offerRelic) {
     modals.openRelicChoice(result.rewardSourceTier);
   }

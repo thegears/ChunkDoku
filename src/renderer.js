@@ -475,7 +475,7 @@ export function createRenderer(canvas, camera, game) {
     drawCornerBridges(chunk, wx0, wy0, colors);
 
     if (isBoss) {
-      drawChunkBadge(wx0, wy0, size, "♛ BOSS", colors.bossBorder, colors.bossGlow, colors.bossBadgeText);
+      drawChunkBadge(wx0, wy0, size, "♛ DÖNÜM", colors.bossBorder, colors.bossGlow, colors.bossBadgeText);
     } else if (tier !== "standard") {
       drawChunkBadge(
         wx0,
