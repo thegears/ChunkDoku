@@ -50,6 +50,18 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
+  <!-- Compact Guided Hint Teaching Card (z-index: 15) -->
+  <div id="hint-card" class="hint-card" role="region" aria-label="Akıllı İpucu" hidden>
+    <div class="hint-card-head">
+      <span id="hint-card-title" class="hint-card-title">Tek Aday</span>
+    </div>
+    <p id="hint-card-body" class="hint-card-body"></p>
+    <div class="hint-card-actions">
+      <button id="btn-hint-apply" class="menu-btn menu-btn-primary hint-action-btn" type="button" data-i18n="hint.apply">Uygula</button>
+      <button id="btn-hint-close" class="menu-btn hint-action-btn" type="button" data-i18n="hint.close">Kapat</button>
+    </div>
+  </div>
+
   <footer class="hud hud-bottom" role="group" aria-label="Rakam tuş takımı">
     <div class="keypad">
       <button class="num-btn" type="button" data-num="1">1</button>

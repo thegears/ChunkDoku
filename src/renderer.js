@@ -593,6 +593,50 @@ export function createRenderer(canvas, camera, game) {
     // Lightweight glow sweeps, cell pop rings, and spark bursts
     if (bgEffects) fx.drawWorldFx(ctx, now);
 
+    // Smart / Guided Hint highlight (reasoning row/col/box + glowing amber target cell)
+    const hint = game.state.activeHint;
+    if (hint) {
+      const hx0 = hint.chunkCx * STEP * CELL_SIZE;
+      const hy0 = hint.chunkCy * STEP * CELL_SIZE;
+      const hSize = CHUNK_SIZE * CELL_SIZE;
+      const boxPx = BOX_SIZE * CELL_SIZE;
+
+      ctx.save();
+      ctx.fillStyle = "rgba(251, 191, 36, 0.12)";
+      ctx.strokeStyle = "rgba(251, 191, 36, 0.6)";
+      ctx.lineWidth = 2;
+      if (hint.scope === "box") {
+        const bx = hx0 + hint.boxCol * boxPx;
+        const by = hy0 + hint.boxRow * boxPx;
+        ctx.fillRect(bx, by, boxPx, boxPx);
+        ctx.strokeRect(bx + 1, by + 1, boxPx - 2, boxPx - 2);
+      } else if (hint.scope === "row") {
+        const ry = hy0 + hint.row * CELL_SIZE;
+        ctx.fillRect(hx0, ry, hSize, CELL_SIZE);
+        ctx.strokeRect(hx0 + 1, ry + 1, hSize - 2, CELL_SIZE - 2);
+      } else if (hint.scope === "col") {
+        const cx = hx0 + hint.col * CELL_SIZE;
+        ctx.fillRect(cx, hy0, CELL_SIZE, hSize);
+        ctx.strokeRect(cx + 1, hy0 + 1, CELL_SIZE - 2, hSize - 2);
+      } else {
+        // Naked Single: softly light row, col, and 3x3 box
+        ctx.fillRect(hx0, hy0 + hint.row * CELL_SIZE, hSize, CELL_SIZE);
+        ctx.fillRect(hx0 + hint.col * CELL_SIZE, hy0, CELL_SIZE, hSize);
+        ctx.fillRect(hx0 + hint.boxCol * boxPx, hy0 + hint.boxRow * boxPx, boxPx, boxPx);
+      }
+
+      // Target cell bright amber/cyan frame
+      const tx = hint.gx * CELL_SIZE;
+      const ty = hint.gy * CELL_SIZE;
+      const pulse = reduceMotion ? 1 : 0.72 + Math.sin(now / 260) * 0.28;
+      ctx.fillStyle = `rgba(251, 191, 36, ${(0.22 * pulse).toFixed(3)})`;
+      ctx.fillRect(tx, ty, CELL_SIZE, CELL_SIZE);
+      ctx.strokeStyle = "#fbbf24";
+      ctx.lineWidth = 3.2;
+      ctx.strokeRect(tx + 2, ty + 2, CELL_SIZE - 4, CELL_SIZE - 4);
+      ctx.restore();
+    }
+
     // Active cloud dissipation bursts scattering outward over newly revealed areas
     if (bgEffects) fog.drawActiveDissipations(ctx, bounds, themeName, now, reduceMotion);
 

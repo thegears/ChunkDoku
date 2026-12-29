@@ -9,6 +9,7 @@ import {
   ZONE_TIERS,
 } from "./constants.js";
 import { createEmptyGrid, generateChunkPuzzle } from "./generator.js";
+import { findSmartHint } from "./hints.js";
 import { META_UPGRADE_BY_ID, getMetaBonuses, getUpgradeCost } from "./meta.js";
 import { generateDailyPuzzle, getDailyRegion, getTodayKey, getYesterdayKey } from "./modes.js";
 import { getRegionAtChunk } from "./regions.js";
@@ -65,6 +66,7 @@ export function createGameState() {
     canExpand: false, // 1 expansion token granted per solved board
     freeHintsRemaining: 1, // 1 free hint per run
     hintsUsed: 0,
+    activeHint: null, // Smart guided hint currently displayed
     relics: [], // equipped relic IDs (max 3)
     shieldReady: false,
     gameOver: false,
@@ -139,33 +141,17 @@ export function createGameState() {
     return hasRelic("sage_lens") ? Math.round(raw * 0.7) : raw;
   }
 
-  function useHint() {
+  function requestSmartHint() {
     if (state.gameOver) return { ok: false, reason: "gameover" };
 
-    // Choose selected empty cell if valid, otherwise pick a random empty cell in active chunk
-    let target = null;
-    if (state.selected) {
-      const sc = getCell(state.selected.gx, state.selected.gy);
-      if (sc && !sc.fixed && sc.value === 0) {
-        target = { gx: state.selected.gx, gy: state.selected.gy };
-      }
+    // Re-opening the same unpaid? No — if a hint card is already open, don't charge again!
+    if (state.activeHint) {
+      return { ok: true, reused: true, hint: state.activeHint, cost: 0, usedFree: false };
     }
-    if (!target) {
-      const active = getActiveChunk();
-      const x0 = active.cx * STEP;
-      const y0 = active.cy * STEP;
-      const pool = [];
-      for (let r = 0; r < CHUNK_SIZE; r++) {
-        for (let c = 0; c < CHUNK_SIZE; c++) {
-          const cell = getCell(x0 + c, y0 + r);
-          if (cell && !cell.fixed && cell.value === 0) {
-            pool.push({ gx: x0 + c, gy: y0 + r });
-          }
-        }
-      }
-      if (pool.length === 0) return { ok: false, reason: "none" };
-      target = pool[Math.floor(Math.random() * pool.length)];
-    }
+
+    const active = getActiveChunk();
+    const hint = findSmartHint(api, active);
+    if (!hint) return { ok: false, reason: "none" };
 
     const usedFree = state.freeHintsRemaining > 0;
     const cost = getHintCost();
@@ -177,10 +163,37 @@ export function createGameState() {
     else state.energy -= cost;
     state.hintsUsed += 1;
 
-    const cell = getCell(target.gx, target.gy);
-    state.selected = target;
-    const moveResult = setValue(target.gx, target.gy, cell.solution);
-    return { ok: true, usedFree, cost, gx: target.gx, gy: target.gy, moveResult };
+    state.selected = { gx: hint.gx, gy: hint.gy };
+    state.activeHint = hint;
+    persistActiveMode();
+    return { ok: true, reused: false, usedFree, cost, hint };
+  }
+
+  function applyActiveHint() {
+    const hint = state.activeHint;
+    if (!hint) return null;
+    state.activeHint = null;
+    state.selected = { gx: hint.gx, gy: hint.gy };
+    const moveResult = setValue(hint.gx, hint.gy, hint.value);
+    return { hint, moveResult };
+  }
+
+  function dismissActiveHint() {
+    state.activeHint = null;
+  }
+
+  function useHint() {
+    const req = requestSmartHint();
+    if (!req.ok) return req;
+    const applied = applyActiveHint();
+    return {
+      ok: true,
+      usedFree: req.usedFree,
+      cost: req.cost,
+      gx: req.hint.gx,
+      gy: req.hint.gy,
+      moveResult: applied?.moveResult || null,
+    };
   }
 
   function applyRadarToChunk(chunk) {
@@ -1039,7 +1052,7 @@ export function createGameState() {
 
   init();
 
-  return {
+  const api = {
     state,
     getCell,
     getChunksContainingCell,
@@ -1050,6 +1063,9 @@ export function createGameState() {
     hasRelic,
     addRelic,
     getHintCost,
+    requestSmartHint,
+    applyActiveHint,
+    dismissActiveHint,
     useHint,
     getNeighborPreviewSlots,
     getUnlockedSlots,
@@ -1072,4 +1088,5 @@ export function createGameState() {
     getStats,
     persist: persistActiveMode,
   };
+  return api;
 }

@@ -28,6 +28,11 @@ const btnNew = document.getElementById("btn-new");
 const btnNotes = document.getElementById("btn-notes");
 const btnHint = document.getElementById("btn-hint");
 const btnErase = document.getElementById("btn-erase");
+const hintCard = document.getElementById("hint-card");
+const hintCardTitle = document.getElementById("hint-card-title");
+const hintCardBody = document.getElementById("hint-card-body");
+const btnHintApply = document.getElementById("btn-hint-apply");
+const btnHintClose = document.getElementById("btn-hint-close");
 const numButtons = document.querySelectorAll(".num-btn");
 
 const game = createGameState();
@@ -352,10 +357,43 @@ function handleToggleNotes() {
   updateHud();
 }
 
+function syncHintCard() {
+  if (!hintCard) return;
+  const hint = game.state.activeHint;
+  if (!hint || modals.isBlocked()) {
+    hintCard.hidden = true;
+    return;
+  }
+  const l = lang();
+  let titleKey = "hint.leastTitle";
+  let bodyKey = "hint.leastBody";
+  if (hint.type === "naked_single") {
+    titleKey = "hint.nakedTitle";
+    bodyKey = "hint.nakedBody";
+  } else if (hint.type === "hidden_single") {
+    if (hint.scope === "box") {
+      titleKey = "hint.hiddenBoxTitle";
+      bodyKey = "hint.hiddenBoxBody";
+    } else if (hint.scope === "row") {
+      titleKey = "hint.hiddenRowTitle";
+      bodyKey = "hint.hiddenRowBody";
+    } else {
+      titleKey = "hint.hiddenColTitle";
+      bodyKey = "hint.hiddenColBody";
+    }
+  }
+  hintCardTitle.textContent = t(l, titleKey);
+  hintCardBody.textContent = t(l, bodyKey, {
+    v: hint.value,
+    cands: (hint.candidates || []).join(", "),
+  });
+  hintCard.hidden = false;
+}
+
 function handleHint() {
   if (modals.isBlocked()) return;
   const l = lang();
-  const res = game.useHint();
+  const res = game.requestSmartHint();
   if (!res.ok) {
     if (res.reason === "funds") {
       playSfx("wrong", game.state.settings);
@@ -367,26 +405,53 @@ function handleHint() {
     return;
   }
 
+  playSfx("shield", game.state.settings);
+  triggerHaptic("tap", game.state.settings);
+  syncHintCard();
+  if (!res.reused) {
+    showToast(res.usedFree ? t(l, "toast.hintFree") : t(l, "toast.hintPaid", { cost: res.cost }));
+  }
+  refresh();
+}
+
+function handleHintApply() {
+  const applied = game.applyActiveHint();
+  syncHintCard();
+  if (!applied) return;
+  const mr = applied.moveResult;
   playSfx("correct", game.state.settings);
   triggerHaptic("tap", game.state.settings);
-  renderer.triggerCellPop(res.gx, res.gy, "#fbbf24");
-  const mr = res.moveResult;
+  renderer.triggerCellPop(applied.hint.gx, applied.hint.gy, "#fbbf24");
   if (mr?.newlySolved?.length > 0) {
     playSfx("chunk", game.state.settings);
     triggerHaptic("chunk", game.state.settings);
     for (const chunk of mr.newlySolved) {
       renderer.triggerBurstAtChunk(chunk.cx, chunk.cy, chunk.isBoss ? "#fbbf24" : "#34d399", 18);
-      for (const [dx, dy] of NEIGHBOR_DIRS) {
-        renderer.triggerFogClear(chunk.cx + dx, chunk.cy + dy);
+      if (game.state.mode !== "daily") {
+        for (const [dx, dy] of NEIGHBOR_DIRS) {
+          renderer.triggerFogClear(chunk.cx + dx, chunk.cy + dy);
+        }
       }
     }
+    if (game.state.mode === "daily") {
+      showToast(
+        t(lang(), "toast.dailySolved", {
+          m: mr.dailySolvedReward || 0,
+          s: mr.dailyStreak || 1,
+        })
+      );
+    }
   }
-  showToast(res.usedFree ? t(l, "toast.hintFree") : t(l, "toast.hintPaid", { cost: res.cost }));
   refresh();
-
   if (mr?.offerRelic) {
     modals.openRelicChoice(mr.rewardSourceTier);
   }
+}
+
+function handleHintClose() {
+  game.dismissActiveHint();
+  syncHintCard();
+  requestRender();
 }
 
 function handleCenter() {
@@ -451,6 +516,8 @@ btnPause.addEventListener("click", () => modals.openPause());
 btnNew.addEventListener("click", handleNewGame);
 btnNotes.addEventListener("click", handleToggleNotes);
 btnHint?.addEventListener("click", handleHint);
+btnHintApply?.addEventListener("click", handleHintApply);
+btnHintClose?.addEventListener("click", handleHintClose);
 btnErase.addEventListener("click", () => handleNumberInput(0));
 
 for (const btn of numButtons) {
