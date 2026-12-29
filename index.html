@@ -78,6 +78,7 @@
       </div>
       <div class="modal-menu">
         <button id="btn-pause-resume" class="menu-btn menu-btn-primary" type="button">Devam Et</button>
+        <button id="btn-open-relics" class="menu-btn" type="button">Yadigarlar</button>
         <button id="btn-open-settings" class="menu-btn" type="button">Ayarlar</button>
         <button id="btn-open-tutorial" class="menu-btn" type="button">Nasıl Oynanır</button>
         <button id="btn-new" class="menu-btn menu-btn-danger" type="button">Yeni Oyun</button>
@@ -141,6 +142,31 @@
         <button id="btn-tut-prev" class="menu-btn" type="button" disabled>Geri</button>
         <button id="btn-tut-next" class="menu-btn menu-btn-primary" type="button">İleri</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Relics Sub-Modal (z-index: 60) -->
+  <div id="relics-modal" class="modal-backdrop modal-sub" role="dialog" aria-modal="true" aria-labelledby="relics-title" hidden>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="relics-title">Yadigarlar</h2>
+        <button id="btn-relics-close" class="close-btn" type="button" aria-label="Yadigarları kapat">✕</button>
+      </div>
+      <div id="relics-list" class="relics-list"></div>
+    </div>
+  </div>
+
+  <!-- Relic Choice Reward Modal (z-index: 65) -->
+  <div id="relic-choice-modal" class="modal-backdrop modal-choice" role="dialog" aria-modal="true" aria-labelledby="relic-choice-title" hidden>
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h2 id="relic-choice-title">Yadigar Seç</h2>
+          <p class="modal-subtitle">Seferin için 1 yadigar seç.</p>
+        </div>
+      </div>
+      <div id="relic-choice-list" class="relics-list"></div>
+      <button id="btn-relic-choice-skip" class="menu-btn" type="button">Atla</button>
     </div>
   </div>
 

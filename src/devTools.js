@@ -111,11 +111,12 @@ export function mountDevSection(container, { game, camera, callbacks }) {
     callbacks.onRefresh();
     if (lastResult?.triggerVictory) {
       callbacks.onOpenVictory();
-    } else {
+    } else if (lastResult?.newlySolved?.length > 0) {
+      callbacks.onOpenRelicChoice();
       callbacks.onToast(
         chunk.isBoss
           ? `DEV: Boss parça çözüldü (+${lastResult?.reward || 150} Enerji)`
-          : "DEV: Aktif parça çözüldü, köşeler açıldı."
+          : "DEV: Parça çözüldü — bir yadigar seç!"
       );
     }
   });
@@ -191,6 +192,10 @@ export function mountDevSection(container, { game, camera, callbacks }) {
 
   addBtn("Game Over Testi", () => {
     callbacks.onOpenGameOver();
+  });
+
+  addBtn("Yadigar Seç", () => {
+    callbacks.onOpenRelicChoice();
   });
 
   section.append(heading, grid);

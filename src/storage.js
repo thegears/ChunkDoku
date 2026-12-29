@@ -63,6 +63,8 @@ export function saveGameState(state) {
     energy: state.energy,
     combo: state.combo,
     maxCombo: state.maxCombo,
+    relics: Array.isArray(state.relics) ? state.relics.slice(0, 3) : [],
+    shieldReady: Boolean(state.shieldReady),
     gameOver: Boolean(state.gameOver),
     victoryShown: Boolean(state.victoryShown),
   });

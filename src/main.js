@@ -3,6 +3,7 @@ import { NEIGHBOR_DIRS, THEMES } from "./constants.js";
 import { mountDevSection } from "./devTools.js";
 import { attachInput } from "./input.js";
 import { createModalController } from "./modals.js";
+import { getRelicById } from "./relics.js";
 import { createRenderer } from "./renderer.js";
 import { createGameState } from "./state.js";
 
@@ -63,6 +64,23 @@ function updateHud() {
   statCombo.textContent = `⚡ ×${game.state.combo}`;
   btnNotes.classList.toggle("is-active", game.state.noteMode);
   btnNotes.setAttribute("aria-pressed", String(game.state.noteMode));
+
+  const fallbackIcons = ["✦", "◈", "⬡"];
+  relicSlots.forEach((slotEl, idx) => {
+    const relicId = game.state.relics[idx];
+    const relic = relicId ? getRelicById(relicId) : null;
+    const iconEl = slotEl.querySelector(".relic-icon");
+    slotEl.classList.toggle("is-equipped", Boolean(relic));
+    slotEl.classList.toggle(
+      "is-spent",
+      Boolean(relic && relic.id === "shield" && !game.state.shieldReady)
+    );
+    if (iconEl) iconEl.textContent = relic ? relic.icon : fallbackIcons[idx];
+    slotEl.setAttribute(
+      "aria-label",
+      relic ? `${relic.name}: ${relic.desc}` : `Boş yadigar slotu ${idx + 1}`
+    );
+  });
 }
 
 function refresh() {
@@ -79,6 +97,16 @@ const modals = createModalController({
   onRender: requestRender,
   onResetInput: () => inputController?.resetInputState(),
   onRestartRun: () => handleNewGame(),
+  onRelicPicked: (relic, res) => {
+    if (relic) {
+      showToast(
+        res?.replaced
+          ? `${relic.icon} ${relic.name} eklendi (eski yadigar değişti).`
+          : `${relic.icon} ${relic.name} eklendi!`
+      );
+    }
+    refresh();
+  },
 });
 
 // DEV section is strictly mounted only on 10.* local network hosts
@@ -91,8 +119,9 @@ mountDevSection(modals.pauseDevSlot, {
     onRefresh: refresh,
     onToast: showToast,
     onClosePauseForTest: () => modals.closePause(),
-    onOpenVictory: () => modals.openVictory(),
+    onOpenVictory: () => modals.openVictory({ queueRelicChoice: true }),
     onOpenGameOver: () => modals.openGameOver(),
+    onOpenRelicChoice: () => modals.openRelicChoice(),
   },
 });
 
@@ -103,8 +132,12 @@ function handleNumberInput(num) {
   const result = game.setValue(sel.gx, sel.gy, num);
   if (!result.changed) return;
 
-  if (result.wrongEntry && !result.triggerGameOver) {
+  if (result.shieldBlocked) {
+    showToast("🛡 Kalkan yanlış hamleyi engelledi!");
+  } else if (result.wrongEntry && !result.triggerGameOver) {
     showToast(`Yanlış! -1 Can (${game.state.hp}/${game.state.maxHp})`);
+  } else if (result.comboBonus > 0 && result.newlySolved.length === 0) {
+    showToast(`🔥 Kombo Ustası! +${result.comboBonus} Enerji`);
   } else if (result.newlySolved.length > 0) {
     // Disperse fog over the 4 neighbor directions of every newly solved chunk
     for (const chunk of result.newlySolved) {
@@ -124,7 +157,9 @@ function handleNumberInput(num) {
   if (result.triggerGameOver) {
     modals.openGameOver();
   } else if (result.triggerVictory) {
-    modals.openVictory();
+    modals.openVictory({ queueRelicChoice: true });
+  } else if (result.newlySolved.length > 0) {
+    modals.openRelicChoice();
   }
 }
 
@@ -134,10 +169,11 @@ function handleExpandSlot(slot) {
   if (result.ok) {
     renderer.triggerFogClear(slot.cx, slot.cy);
     camera.animateToChunk(slot.cx, slot.cy, { fit: false, onUpdate: requestRender });
+    const radarMsg = result.radarRevealed > 0 ? ` · 📡 +${result.radarRevealed} kare` : "";
     showToast(
       result.chunk.isBoss
-        ? `★ ${result.chunk.index}. Bölge: BOSS Çekirdeği açıldı!`
-        : "Yeni bölge açıldı!"
+        ? `★ ${result.chunk.index}. Bölge: BOSS Çekirdeği!${radarMsg}`
+        : `Yeni bölge açıldı!${radarMsg}`
     );
     refresh();
   } else if (result.reason === "conflict") {
@@ -209,11 +245,19 @@ for (const btn of numButtons) {
   });
 }
 
-for (const slot of relicSlots) {
-  slot.addEventListener("click", () => {
-    showToast("Yadigar slotu yakında açılacak.");
+relicSlots.forEach((slotEl, idx) => {
+  slotEl.addEventListener("click", () => {
+    const relicId = game.state.relics[idx];
+    const relic = relicId ? getRelicById(relicId) : null;
+    if (relic) {
+      const shieldInfo =
+        relic.id === "shield" ? (game.state.shieldReady ? " [Hazır]" : " [Kullanıldı]") : "";
+      showToast(`${relic.icon} ${relic.name}${shieldInfo}: ${relic.desc}`);
+    } else {
+      showToast("Parça tamamlayınca yadigar seçebilirsin.");
+    }
   });
-}
+});
 
 window.addEventListener("resize", () => {
   renderer.resize();

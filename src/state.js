@@ -9,6 +9,7 @@ import {
   STEP,
 } from "./constants.js";
 import { createEmptyGrid, generateChunkPuzzle } from "./generator.js";
+import { MAX_RELIC_SLOTS, RELIC_BY_ID } from "./relics.js";
 import {
   clearGameState,
   loadFlags,
@@ -36,6 +37,8 @@ export function createGameState() {
     energy: 0,
     combo: 0,
     maxCombo: 0,
+    relics: [], // equipped relic IDs (max 3)
+    shieldReady: false,
     gameOver: false,
     victoryShown: false,
     lastErrorFlash: null, // { gx, gy, at }
@@ -63,6 +66,70 @@ export function createGameState() {
 
   function isCellInOverlap(gx, gy) {
     return getChunksContainingCell(gx, gy).length > 1;
+  }
+
+  function hasRelic(id) {
+    return state.relics.includes(id);
+  }
+
+  function addRelic(id) {
+    if (!RELIC_BY_ID[id]) return { ok: false, reason: "invalid" };
+    if (state.relics.includes(id)) {
+      // Extra Life can still grant immediate HP even if already held
+      if (id === "extra_life") {
+        state.maxHp += 1;
+        state.hp += 1;
+        saveGameState(state);
+        return { ok: true, id, replaced: null, stacked: true };
+      }
+      return { ok: false, reason: "duplicate" };
+    }
+
+    let replaced = null;
+    if (state.relics.length >= MAX_RELIC_SLOTS) {
+      replaced = state.relics.shift();
+    }
+    state.relics.push(id);
+
+    if (id === "shield") state.shieldReady = true;
+    if (id === "extra_life") {
+      state.maxHp += 1;
+      state.hp += 1;
+    }
+
+    saveGameState(state);
+    return { ok: true, id, replaced, stacked: false };
+  }
+
+  function applyRadarToChunk(chunk) {
+    if (!hasRelic("radar")) return 0;
+    const x0 = chunk.cx * STEP;
+    const y0 = chunk.cy * STEP;
+    const candidates = [];
+
+    for (let r = 0; r < CHUNK_SIZE; r++) {
+      for (let c = 0; c < CHUNK_SIZE; c++) {
+        const gx = x0 + c;
+        const gy = y0 + r;
+        const cell = getCell(gx, gy);
+        if (cell && !cell.fixed && cell.value === 0 && !isCellInOverlap(gx, gy)) {
+          candidates.push(cell);
+        }
+      }
+    }
+
+    for (let i = candidates.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
+    }
+
+    const count = Math.min(2, candidates.length);
+    for (let i = 0; i < count; i++) {
+      candidates[i].value = candidates[i].solution;
+      candidates[i].fixed = true;
+      candidates[i].notes.clear();
+    }
+    return count;
   }
 
   function isChunkCorrect(chunk) {
@@ -159,12 +226,17 @@ export function createGameState() {
     const chunk = { cx, cy, index: nextIndex, isBoss, solved: false, solvedAt: 0 };
     state.chunks.set(cKey, chunk);
     state.lastActiveChunk = { cx, cy };
+
+    // Refresh Shield relic on every newly opened chunk and trigger Radar auto-reveal
+    if (hasRelic("shield")) state.shieldReady = true;
+    const radarRevealed = nextIndex > 1 ? applyRadarToChunk(chunk) : 0;
+
     if (state.chunks.size > state.flags.bestChunks) {
       state.flags.bestChunks = state.chunks.size;
       saveFlags(state.flags);
     }
     saveGameState(state);
-    return { ok: true, chunk };
+    return { ok: true, chunk, radarRevealed };
   }
 
   function isCornerBridgeSolved(chunk, dx, dy) {
@@ -249,24 +321,35 @@ export function createGameState() {
     }
 
     let wrongEntry = false;
+    let shieldBlocked = false;
+    let comboBonus = 0;
     let triggerGameOver = false;
     let triggerVictory = false;
     let reward = 0;
 
-    // Update roguelike run metrics (HP, energy, combo)
+    // Update roguelike run metrics (HP, shield, energy, combo)
     if (nextValue !== 0 && nextValue !== prevVal) {
       if (nextValue === cell.solution) {
         state.combo += 1;
         if (state.combo > state.maxCombo) state.maxCombo = state.combo;
         state.energy += 5 + Math.min(state.combo, 10);
+        if (hasRelic("combo_master") && state.combo % 5 === 0) {
+          comboBonus = 1;
+          state.energy += 1;
+        }
       } else {
         wrongEntry = true;
         state.combo = 0;
         state.lastErrorFlash = { gx, gy, at: performance.now() };
-        if (state.hp > 0) state.hp = Math.max(0, state.hp - 1);
-        if (state.hp === 0) {
-          state.gameOver = true;
-          triggerGameOver = true;
+        if (hasRelic("shield") && state.shieldReady) {
+          state.shieldReady = false;
+          shieldBlocked = true;
+        } else {
+          if (state.hp > 0) state.hp = Math.max(0, state.hp - 1);
+          if (state.hp === 0) {
+            state.gameOver = true;
+            triggerGameOver = true;
+          }
         }
       }
     }
@@ -304,7 +387,16 @@ export function createGameState() {
     if (flagsDirty) saveFlags(state.flags);
 
     saveGameState(state);
-    return { changed: true, wrongEntry, newlySolved, reward, triggerGameOver, triggerVictory };
+    return {
+      changed: true,
+      wrongEntry,
+      shieldBlocked,
+      comboBonus,
+      newlySolved,
+      reward,
+      triggerGameOver,
+      triggerVictory,
+    };
   }
 
   function undo() {
@@ -339,6 +431,8 @@ export function createGameState() {
     state.energy = 0;
     state.combo = 0;
     state.maxCombo = 0;
+    state.relics = [];
+    state.shieldReady = false;
     state.gameOver = false;
     state.victoryShown = false;
     state.lastErrorFlash = null;
@@ -388,6 +482,10 @@ export function createGameState() {
       state.energy = Number.isFinite(saved.energy) ? saved.energy : 0;
       state.combo = Number.isFinite(saved.combo) ? saved.combo : 0;
       state.maxCombo = Number.isFinite(saved.maxCombo) ? saved.maxCombo : 0;
+      state.relics = Array.isArray(saved.relics)
+        ? saved.relics.filter((id) => RELIC_BY_ID[id]).slice(0, MAX_RELIC_SLOTS)
+        : [];
+      state.shieldReady = Boolean(saved.shieldReady);
       state.gameOver = Boolean(saved.gameOver);
       state.victoryShown = Boolean(saved.victoryShown);
     } else {
@@ -442,6 +540,8 @@ export function createGameState() {
     isCellError,
     isCornerBridgeSolved,
     addChunk,
+    hasRelic,
+    addRelic,
     getNeighborPreviewSlots,
     getUnlockedSlots,
     setValue,

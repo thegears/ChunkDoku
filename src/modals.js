@@ -1,4 +1,5 @@
 import { TRANSITION_FAILSAFE_MS } from "./constants.js";
+import { RELICS, getRelicById, pickRelicChoices } from "./relics.js";
 
 const TUTORIAL_STEPS = [
   {
@@ -21,10 +22,22 @@ const TUTORIAL_STEPS = [
   },
 ];
 
-export function createModalController({ game, onBlockChange, onThemeChange, onRender, onResetInput, onRestartRun }) {
+export function createModalController({
+  game,
+  onBlockChange,
+  onThemeChange,
+  onRender,
+  onResetInput,
+  onRestartRun,
+  onRelicPicked,
+}) {
   const pauseModal = document.getElementById("pause-modal");
   const settingsModal = document.getElementById("settings-modal");
   const tutorialModal = document.getElementById("tutorial-modal");
+  const relicsModal = document.getElementById("relics-modal");
+  const relicChoiceModal = document.getElementById("relic-choice-modal");
+  const relicsListEl = document.getElementById("relics-list");
+  const relicChoiceListEl = document.getElementById("relic-choice-list");
   const gameoverModal = document.getElementById("gameover-modal");
   const victoryModal = document.getElementById("victory-modal");
   const pauseStatsEl = document.getElementById("pause-stats");
@@ -48,7 +61,9 @@ export function createModalController({ game, onBlockChange, onThemeChange, onRe
   const tutPrevBtn = document.getElementById("btn-tut-prev");
 
   let activePause = false;
-  let activeSubModal = null; // "settings" | "tutorial" | null
+  let activeSubModal = null; // "settings" | "tutorial" | "relics" | null
+  let activeChoiceModal = false;
+  let pendingChoiceAfterVictory = false;
   let activeEndModal = null; // "gameover" | "victory" | null
   let returnToPause = false;
   let tutorialStep = 0;
@@ -82,9 +97,74 @@ export function createModalController({ game, onBlockChange, onThemeChange, onRe
     pauseModal.hidden = !activePause;
     settingsModal.hidden = activeSubModal !== "settings";
     tutorialModal.hidden = activeSubModal !== "tutorial";
+    relicsModal.hidden = activeSubModal !== "relics";
+    relicChoiceModal.hidden = !activeChoiceModal;
     gameoverModal.hidden = activeEndModal !== "gameover";
     victoryModal.hidden = activeEndModal !== "victory";
     onBlockChange?.();
+  }
+
+  function renderRelicsCatalog() {
+    relicsListEl.innerHTML = "";
+    for (const relic of RELICS) {
+      const owned = game.hasRelic(relic.id);
+      const card = document.createElement("div");
+      card.className = `relic-card ${owned ? "is-owned" : "is-locked"}`;
+      const stateTag =
+        relic.id === "shield" && owned
+          ? game.state.shieldReady
+            ? " (Hazır)"
+            : " (Kullanıldı)"
+          : owned
+            ? " (Aktif)"
+            : "";
+      card.innerHTML = `
+        <div class="relic-card-icon" aria-hidden="true">${relic.icon}</div>
+        <div class="relic-card-body">
+          <span class="relic-card-title">${relic.name}${stateTag}</span>
+          <span class="relic-card-desc">${relic.desc}</span>
+        </div>
+      `;
+      relicsListEl.appendChild(card);
+    }
+  }
+
+  function openRelicChoice() {
+    onResetInput?.();
+    activePause = false;
+    activeSubModal = null;
+    activeEndModal = null;
+    activeChoiceModal = true;
+    const choices = pickRelicChoices(game.state.relics, 3);
+    relicChoiceListEl.innerHTML = "";
+    for (const relic of choices) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "relic-card";
+      btn.innerHTML = `
+        <div class="relic-card-icon" aria-hidden="true">${relic.icon}</div>
+        <div class="relic-card-body">
+          <span class="relic-card-title">${relic.name}</span>
+          <span class="relic-card-desc">${relic.desc}</span>
+        </div>
+      `;
+      btn.addEventListener("click", () => {
+        const res = game.addRelic(relic.id);
+        activeChoiceModal = false;
+        syncBodyVisibility();
+        pulseTransition();
+        onRelicPicked?.(getRelicById(relic.id), res);
+      });
+      relicChoiceListEl.appendChild(btn);
+    }
+    syncBodyVisibility();
+    pulseTransition();
+  }
+
+  function closeRelicChoice() {
+    activeChoiceModal = false;
+    syncBodyVisibility();
+    pulseTransition();
   }
 
   function fillSummary(chunksEl, scoreEl, comboEl) {
@@ -103,18 +183,26 @@ export function createModalController({ game, onBlockChange, onThemeChange, onRe
     pulseTransition();
   }
 
-  function openVictory() {
+  function openVictory({ queueRelicChoice = false } = {}) {
     onResetInput?.();
     activePause = false;
     activeSubModal = null;
+    activeChoiceModal = false;
     activeEndModal = "victory";
+    pendingChoiceAfterVictory = Boolean(queueRelicChoice);
     fillSummary(vicChunks, vicScore, vicCombo);
     syncBodyVisibility();
     pulseTransition();
   }
 
-  function closeEndModal() {
+  function closeEndModal({ allowQueuedChoice = false } = {}) {
     activeEndModal = null;
+    const showChoice = allowQueuedChoice && pendingChoiceAfterVictory;
+    pendingChoiceAfterVictory = false;
+    if (showChoice) {
+      openRelicChoice();
+      return;
+    }
     syncBodyVisibility();
     pulseTransition();
   }
@@ -167,6 +255,7 @@ export function createModalController({ game, onBlockChange, onThemeChange, onRe
     returnToPause = fromPause;
     activeSubModal = name;
     if (name === "settings") syncSettingsUI();
+    if (name === "relics") renderRelicsCatalog();
     if (name === "tutorial") {
       tutorialStep = 0;
       renderTutorialStep();
@@ -193,8 +282,10 @@ export function createModalController({ game, onBlockChange, onThemeChange, onRe
   }
 
   function handleEscape() {
-    if (activeEndModal === "victory") {
-      closeEndModal();
+    if (activeChoiceModal) {
+      closeRelicChoice();
+    } else if (activeEndModal === "victory") {
+      closeEndModal({ allowQueuedChoice: true });
     } else if (activeEndModal === "gameover") {
       return;
     } else if (activeSubModal) {
@@ -216,19 +307,26 @@ export function createModalController({ game, onBlockChange, onThemeChange, onRe
 
   // Button wiring
   document.getElementById("btn-pause-resume").addEventListener("click", closePause);
+  document.getElementById("btn-open-relics").addEventListener("click", () =>
+    openSubModal("relics", { fromPause: true })
+  );
   document.getElementById("btn-open-settings").addEventListener("click", () =>
     openSubModal("settings", { fromPause: true })
   );
   document.getElementById("btn-open-tutorial").addEventListener("click", () =>
     openSubModal("tutorial", { fromPause: true })
   );
+  document.getElementById("btn-relics-close").addEventListener("click", closeSubModal);
+  document.getElementById("btn-relic-choice-skip").addEventListener("click", closeRelicChoice);
   document.getElementById("btn-settings-close").addEventListener("click", closeSubModal);
   document.getElementById("btn-tut-close").addEventListener("click", closeSubModal);
   document.getElementById("btn-gameover-restart").addEventListener("click", () => {
     closeEndModal();
     onRestartRun?.();
   });
-  document.getElementById("btn-victory-continue").addEventListener("click", closeEndModal);
+  document.getElementById("btn-victory-continue").addEventListener("click", () =>
+    closeEndModal({ allowQueuedChoice: true })
+  );
   document.getElementById("btn-victory-restart").addEventListener("click", () => {
     closeEndModal();
     onRestartRun?.();
@@ -270,9 +368,15 @@ export function createModalController({ game, onBlockChange, onThemeChange, onRe
     closePause,
     openGameOver,
     openVictory,
+    openRelicChoice,
     closeEndModal,
     openTutorialFirstVisit: () => openSubModal("tutorial", { fromPause: false }),
     handleEscape,
-    isBlocked: () => isTransitioning || activePause || activeSubModal !== null || activeEndModal !== null,
+    isBlocked: () =>
+      isTransitioning ||
+      activePause ||
+      activeSubModal !== null ||
+      activeChoiceModal ||
+      activeEndModal !== null,
   };
 }

@@ -308,8 +308,8 @@ body.is-transitioning {
 }
 
 .relic-slot {
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   border-radius: 12px;
   border: 1px dashed var(--border);
   background: var(--surface);
@@ -319,8 +319,21 @@ body.is-transitioning {
   display: grid;
   place-items: center;
   cursor: pointer;
-  opacity: 0.8;
-  transition: transform 0.08s ease, border-color 0.14s ease, opacity 0.14s ease;
+  opacity: 0.78;
+  transition: transform 0.08s ease, border-color 0.14s ease, opacity 0.14s ease, background 0.14s ease;
+}
+
+.relic-slot.is-equipped {
+  border-style: solid;
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--text);
+  opacity: 1;
+}
+
+.relic-slot.is-spent {
+  opacity: 0.42;
+  filter: grayscale(0.7);
 }
 
 .relic-slot:active {
@@ -333,7 +346,7 @@ body.is-transitioning {
 }
 
 .relic-icon {
-  font-size: 16px;
+  font-size: 18px;
 }
 
 /* Toast layer (z-index: 25) */
@@ -384,8 +397,78 @@ body.is-transitioning {
   z-index: 60;
 }
 
+.modal-choice {
+  z-index: 65;
+}
+
 .modal-end {
   z-index: 70;
+}
+
+.relics-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.relic-card {
+  width: 100%;
+  min-height: 58px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.08s ease, border-color 0.14s ease, background 0.14s ease;
+}
+
+.relic-card:active {
+  transform: scale(0.98);
+}
+
+.relic-card.is-owned {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.relic-card.is-locked {
+  opacity: 0.68;
+  cursor: default;
+}
+
+.relic-card-icon {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 11px;
+  background: var(--surface-solid);
+  border: 1px solid var(--border);
+  display: grid;
+  place-items: center;
+  font-size: 20px;
+}
+
+.relic-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.relic-card-title {
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.relic-card-desc {
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--text-muted);
 }
 
 .end-card {

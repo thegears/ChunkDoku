@@ -22,6 +22,7 @@
   - `src/input.js` — Fare/dokunmatik ayrımı (tap < 6px, drag > 6px), pinch-zoom, klavye ve input kilidi koruması (`pointercancel`, `touchend`, `blur`, `visibilitychange`).
   - `src/modals.js` — Pause, Ayarlar, etkileşimli Nasıl Oynanır, Game Over / Victory modalları ve `800ms` geçiş kilidi failsafe.
   - `src/devTools.js` — Sadece `window.location.hostname.startsWith("10.")` iken Pause menüsüne eklenen DEV araçları.
+  - `src/relics.js` — 5 pasif yadigar (Kalkan, Radar, Kombo Ustası, X-Ray, Yedek Can), ödül seçimi ve X-Ray aday hesaplayıcı.
 - **Tek gerçek kaynak (Single Source of Truth):** Global hücre anahtarı `"gx,gy"` (`gx = cx*6 + col`, `gy = cy*6 + row`). Ortak 3x3 köşeler iki chunk tarafından da aynı hücreden okunur/yazılır.
 - **Modülerlik yaklaşımı:** Sabit satır sınırı yok. Her dosya tek ve net bir sorumluluğa sahip olmalı; bağlam/hafıza verimliliği için bir dosya birden fazla ilgisiz sorumluluk üstlendiğinde mantıklı alt modüllere böl (örn. `src/storage.js`).
 - **Küçük adımlar:** Özellik eklerken sadece ilgili dosyayı düzenle, çalışan diğer modülleri baştan yazma.
@@ -43,9 +44,10 @@
 - [x] Roguelike HUD (HP, Enerji, Kombo, 3 kilitli Yadigar/Relic slotu), 5. chunk Boss, Victory / Game Over döngüsü
 - [x] Aktif kareye dön (`⌖`) butonu (`cubic-bezier(0.22, 1, 0.36, 1)`)
 - [x] GitHub deposu bağlandı (`main` → `https://github.com/thegears/ChunkDoku`)
-- [ ] Yadigar (Relic) slotlarının aktif mekanikleri
+- [x] Yadigar (Relic) slotlarının aktif mekanikleri
 - [ ] Mobil cihazda son pinch-zoom & tap/drag hassasiyet ayarı
 
 ## Değişiklik Geçmişi
 - **2026-12-29 (`abcf793`):** ChunkDoku MVP tüm modüllerle oluşturuldu: mobile-first koyu slate blueprint arayüz, tam viewport bulut/sis (Fog of War) ters kırpma maskesi ve dağılma animasyonu, aktif kareye dön butonu, 3 can / Enerji / Kombo / 5. chunk Boss / Victory & Game Over döngüsü, ayrılmış `localStorage` anahtarları (`save`, `settings`, `flags`), `10.*` DEV test araçları ve `origin/main` push.
-- **2026-12-29:** `AGENTS.md` güncellendi; aktif modül listesi, güncel durum ve kalıcı değişiklik geçmişi kuralı eklendi.
+- **2026-12-29 (`4a944ae`):** `AGENTS.md` güncellendi; aktif modül listesi, güncel durum ve kalıcı değişiklik geçmişi kuralı eklendi.
+- **2026-12-29:** Yadigar / Eklenti (Relic) sistemi eklendi (`src/relics.js`): 3 aktif slot, 5 pasif yadigar (Kalkan, Radar, Kombo Ustası, X-Ray, Yedek Can), chunk sonrası Yadigar Seçim Modalı (`z-index: 65`), Pause → Yadigarlar alt ekranı (`z-index: 60`), DEV `"Yadigar Seç"` butonu ve `chunkdoku_save_v1` run kaydı.

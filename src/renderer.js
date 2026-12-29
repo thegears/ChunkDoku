@@ -1,5 +1,6 @@
 import { BOX_SIZE, CELL_SIZE, CHUNK_SIZE, NEIGHBOR_DIRS, STEP, THEMES } from "./constants.js";
 import { createFogRenderer } from "./fog.js";
+import { getCellCandidates } from "./relics.js";
 
 function intersects(a, b) {
   return a.minX <= b.maxX && a.maxX >= b.minX && a.minY <= b.maxY && a.maxY >= b.minY;
@@ -182,11 +183,13 @@ export function createRenderer(canvas, camera, game) {
     ctx.restore();
   }
 
-  function drawNotes(notes, x, y, colors) {
+  function drawNotes(notes, x, y, colors, isXray = false) {
     if (!notes || notes.size === 0 || camera.cam.zoom < 0.45) return;
     const mini = CELL_SIZE / 3;
-    ctx.fillStyle = colors.noteText;
-    ctx.font = "600 10.5px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.fillStyle = isXray ? colors.userText : colors.noteText;
+    ctx.font = isXray
+      ? "700 11px -apple-system, BlinkMacSystemFont, sans-serif"
+      : "600 10.5px -apple-system, BlinkMacSystemFont, sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
 
@@ -334,8 +337,11 @@ export function createRenderer(canvas, camera, game) {
             px + CELL_SIZE / 2 + shakeX,
             py + CELL_SIZE / 2 + 1
           );
+        } else if (isSel && game.hasRelic("xray")) {
+          const autoCandidates = getCellCandidates(game, gx, gy);
+          drawNotes(new Set(autoCandidates), px, py, colors, true);
         } else {
-          drawNotes(cell.notes, px, py, colors);
+          drawNotes(cell.notes, px, py, colors, false);
         }
       }
     }
