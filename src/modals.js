@@ -1,29 +1,16 @@
 import { TRANSITION_FAILSAFE_MS } from "./constants.js";
-import { applyDomTranslations } from "./i18n.js";
+import { applyDomTranslations, t } from "./i18n.js";
 import { META_UPGRADES, getUpgradeCost } from "./meta.js";
 import { REGION_RARITIES, REGIONS, getRegionAtChunk, getRegionById } from "./regions.js";
 import { RELICS, getRarityInfo, getRelicById, pickRelicChoices } from "./relics.js";
 import { clearAllStorage } from "./storage.js";
 
 const TUTORIAL_STEPS = [
-  {
-    badge: "1/3",
-    title: "Ortadan Başla",
-    text: "Bir hücreye dokun ve alttaki 1–9 tuş takımıyla doldur. Hatalı girişler kırmızımsı görünür.",
-    demo: "fill",
-  },
-  {
-    badge: "2/3",
-    title: "3×3 Köşe Çakışması",
-    text: "Parça doğru bitince 4 çapraz yön açılır. Ortak 3×3 köşedeki rakamlar yeni parçada sabit kalır.",
-    demo: "overlap",
-  },
-  {
-    badge: "3/3",
-    title: "Kaydır & Yakınlaştır",
-    text: "Parmağınla sürükleyerek gez, iki parmakla yakınlaştır. Alt çubuktan Not modunu açabilirsin.",
-    demo: "move",
-  },
+  { id: "sudoku", titleKey: "tut.s1.title", textKey: "tut.s1.text", hintKey: "tut.s1.hint" },
+  { id: "overlap", titleKey: "tut.s2.title", textKey: "tut.s2.text", hintKey: "tut.s2.hint" },
+  { id: "frontier", titleKey: "tut.s3.title", textKey: "tut.s3.text", hintKey: "tut.s3.hint" },
+  { id: "biomes", titleKey: "tut.s4.title", textKey: "tut.s4.text", hintKey: "tut.s4.hint" },
+  { id: "loop", titleKey: "tut.s5.title", textKey: "tut.s5.text", hintKey: "tut.s5.hint" },
 ];
 
 export function createModalController({
@@ -97,6 +84,7 @@ export function createModalController({
   const tutTitle = document.getElementById("tut-title");
   const tutText = document.getElementById("tut-text");
   const tutDemo = document.getElementById("tut-demo");
+  const tutDotsEl = document.getElementById("tut-dots");
   const tutNextBtn = document.getElementById("btn-tut-next");
   const tutPrevBtn = document.getElementById("btn-tut-prev");
 
@@ -519,14 +507,103 @@ export function createModalController({
     if (btnResetAll) btnResetAll.hidden = false;
   }
 
+  function buildTutorialVisual(stepId, hintText) {
+    if (stepId === "sudoku") {
+      return `
+        <div class="tut-grid">
+          <div class="tut-cell" data-fixed="true">4</div>
+          <div class="tut-cell" data-fixed="true">7</div>
+          <div class="tut-cell tut-tap-target" role="button" tabindex="0">?</div>
+          <div class="tut-cell" data-fixed="true">2</div>
+          <div class="tut-cell" data-fixed="true">9</div>
+          <div class="tut-cell" data-fixed="true">1</div>
+          <div class="tut-cell" data-fixed="true">8</div>
+          <div class="tut-cell" data-fixed="true">3</div>
+          <div class="tut-cell" data-fixed="true">6</div>
+        </div>
+        <div class="tut-hint">${hintText}</div>
+      `;
+    }
+    if (stepId === "overlap") {
+      return `
+        <svg viewBox="0 0 180 116" width="176" height="114" aria-hidden="true">
+          <rect x="14" y="8" width="76" height="76" rx="8" fill="rgba(30,41,59,0.9)" stroke="#38bdf8" stroke-width="2" />
+          <rect x="90" y="32" width="76" height="76" rx="8" fill="rgba(30,41,59,0.7)" stroke="#60a5fa" stroke-width="2" stroke-dasharray="5 4" />
+          <rect x="64" y="58" width="26" height="26" rx="4" fill="rgba(52,211,153,0.28)" stroke="#34d399" stroke-width="2.2" />
+          <text x="77" y="75" text-anchor="middle" fill="#6ee7b7" font-size="11" font-weight="800">3×3</text>
+          <text x="52" y="36" text-anchor="middle" fill="#94a3b8" font-size="11" font-weight="700">9×9</text>
+          <text x="128" y="84" text-anchor="middle" fill="#94a3b8" font-size="11" font-weight="700">9×9</text>
+        </svg>
+        <div class="tut-hint">${hintText}</div>
+      `;
+    }
+    if (stepId === "frontier") {
+      return `
+        <div class="tut-frontier-grid" aria-hidden="true">
+          <div class="tut-node is-open">+</div>
+          <div class="tut-node is-dim">🔒</div>
+          <div class="tut-node is-open">+</div>
+          <div class="tut-node is-dim">🔒</div>
+          <div class="tut-node is-solved">✓</div>
+          <div class="tut-node is-dim">🔒</div>
+          <div class="tut-node is-open">+</div>
+          <div class="tut-node is-dim">⌖</div>
+          <div class="tut-node is-open">+</div>
+        </div>
+        <div class="tut-hint">${hintText}</div>
+      `;
+    }
+    if (stepId === "biomes") {
+      return `
+        <div class="tut-biomes-preview">
+          <span class="report-chip" style="--biome-color:#38bdf8">⚡ Zeus Zirvesi</span>
+          <span class="report-chip" style="--biome-color:#ef4444">🔥 Hades Çukuru</span>
+          <span class="report-chip" style="--biome-color:#06b6d4">🔱 Poseidon</span>
+          <span class="report-chip" style="--biome-color:#10b981">🌲 Zümrüt Orman</span>
+        </div>
+        <div class="tut-hint">${hintText}</div>
+      `;
+    }
+    return `
+      <div class="tut-loop-grid">
+        <div class="tut-loop-pill">♥ 3 Can</div>
+        <div class="tut-loop-pill">♛ 5. Dönüm</div>
+        <div class="tut-loop-pill">🛡 Yadigar</div>
+        <div class="tut-loop-pill">✧ Kalıcı Öz</div>
+      </div>
+      <div class="tut-hint">${hintText}</div>
+    `;
+  }
+
   function renderTutorialStep() {
+    const lang = game.state.settings.language || "tr";
     const step = TUTORIAL_STEPS[tutorialStep];
-    tutBadge.textContent = step.badge;
-    tutTitle.textContent = step.title;
-    tutText.textContent = step.text;
-    tutDemo.dataset.demo = step.demo;
+    tutBadge.textContent = `${tutorialStep + 1}/${TUTORIAL_STEPS.length}`;
+    tutTitle.textContent = t(lang, step.titleKey);
+    tutText.textContent = t(lang, step.textKey);
+    tutDemo.dataset.demo = step.id;
+    tutDemo.innerHTML = buildTutorialVisual(step.id, t(lang, step.hintKey));
     tutPrevBtn.disabled = tutorialStep === 0;
-    tutNextBtn.textContent = tutorialStep === TUTORIAL_STEPS.length - 1 ? "Başla" : "İleri";
+    tutPrevBtn.textContent = t(lang, "tut.prev");
+    tutNextBtn.textContent =
+      tutorialStep === TUTORIAL_STEPS.length - 1 ? t(lang, "tut.start") : t(lang, "tut.next");
+
+    if (tutDotsEl) {
+      tutDotsEl.innerHTML = "";
+      TUTORIAL_STEPS.forEach((_, idx) => {
+        const dot = document.createElement("button");
+        dot.type = "button";
+        dot.className = `tut-dot ${idx === tutorialStep ? "is-active" : ""}`;
+        dot.setAttribute("role", "tab");
+        dot.setAttribute("aria-selected", String(idx === tutorialStep));
+        dot.setAttribute("aria-label", `${idx + 1}/${TUTORIAL_STEPS.length}`);
+        dot.addEventListener("click", () => {
+          tutorialStep = idx;
+          renderTutorialStep();
+        });
+        tutDotsEl.appendChild(dot);
+      });
+    }
   }
 
   function openPause() {

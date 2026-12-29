@@ -173,38 +173,29 @@
     </div>
   </div>
 
-  <!-- Interactive How-To-Play Sub-Modal (z-index: 60) -->
+  <!-- Interactive 5-Step How-To-Play Sub-Modal (z-index: 60) -->
   <div id="tutorial-modal" class="modal-backdrop modal-sub" role="dialog" aria-modal="true" aria-labelledby="tut-title" hidden>
-    <div class="modal-card tutorial-card">
+    <div class="modal-card tutorial-card tactical-panel">
       <div class="modal-header">
         <div class="tut-brand-row">
           <span class="mascot-badge" aria-hidden="true">⊞</span>
-          <span id="tut-badge" class="tut-badge">1/3</span>
+          <span id="tut-badge" class="tut-badge">1/5</span>
         </div>
-        <button id="btn-tut-close" class="close-btn" type="button" aria-label="Rehberi kapat">✕</button>
+        <button id="btn-tut-close" class="tut-skip-btn" type="button" data-i18n="tut.skip">Atla</button>
       </div>
 
-      <div id="tut-demo" class="tut-demo" data-demo="fill" aria-label="Etkileşimli örnek">
-        <div class="tut-grid">
-          <div class="tut-cell" data-fixed="true">4</div>
-          <div class="tut-cell" data-fixed="true">7</div>
-          <div class="tut-cell tut-tap-target" role="button" tabindex="0">?</div>
-          <div class="tut-cell" data-fixed="true">2</div>
-          <div class="tut-cell tut-overlap" data-fixed="true">9</div>
-          <div class="tut-cell tut-overlap" data-fixed="true">1</div>
-          <div class="tut-cell" data-fixed="true">8</div>
-          <div class="tut-cell tut-overlap" data-fixed="true">3</div>
-          <div class="tut-cell tut-overlap" data-fixed="true">6</div>
-        </div>
-        <div class="tut-hint">Hücreye dokunarak dene</div>
+      <div id="tut-demo" class="tut-demo" data-demo="sudoku" aria-label="Etkileşimli örnek">
+        <!-- Rendered dynamically per step by src/modals.js -->
       </div>
 
-      <h2 id="tut-title" class="tut-title">Ortadan Başla</h2>
-      <p id="tut-text" class="tut-text">Bir hücreye dokun ve alttaki 1–9 tuş takımıyla doldur. Hatalı girişler kırmızımsı görünür.</p>
+      <h2 id="tut-title" class="tut-title">Klasik Sudoku Kuralları</h2>
+      <p id="tut-text" class="tut-text"></p>
+
+      <div id="tut-dots" class="tut-dots" role="tablist" aria-label="Öğretici adımları"></div>
 
       <div class="tut-actions">
-        <button id="btn-tut-prev" class="menu-btn" type="button" disabled>Geri</button>
-        <button id="btn-tut-next" class="menu-btn menu-btn-primary" type="button">İleri</button>
+        <button id="btn-tut-prev" class="menu-btn" type="button" disabled data-i18n="tut.prev">Geri</button>
+        <button id="btn-tut-next" class="menu-btn menu-btn-primary" type="button" data-i18n="tut.next">İleri</button>
       </div>
     </div>
   </div>

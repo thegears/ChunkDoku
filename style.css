@@ -1409,6 +1409,102 @@ body.is-transitioning {
   gap: 8px;
 }
 
+.tut-skip-btn {
+  min-width: 58px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.tut-dots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.tut-dot {
+  width: 9px;
+  height: 9px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.35);
+  cursor: pointer;
+  transition: width 0.16s ease, background 0.16s ease;
+}
+
+.tut-dot.is-active {
+  width: 22px;
+  background: var(--accent);
+}
+
+.tut-frontier-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 46px);
+  gap: 6px;
+}
+
+.tut-node {
+  width: 46px;
+  height: 46px;
+  border-radius: 10px;
+  border: 1px dashed var(--border);
+  display: grid;
+  place-items: center;
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--text-muted);
+}
+
+.tut-node.is-solved {
+  border-style: solid;
+  border-color: #34d399;
+  background: rgba(16, 185, 129, 0.16);
+  color: #34d399;
+}
+
+.tut-node.is-open {
+  border-color: #38bdf8;
+  background: rgba(56, 189, 248, 0.16);
+  color: #7dd3fc;
+}
+
+.tut-node.is-dim {
+  opacity: 0.38;
+}
+
+.tut-biomes-preview {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  width: 100%;
+}
+
+.tut-loop-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+  width: 100%;
+}
+
+.tut-loop-pill {
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(15, 23, 42, 0.65);
+  font-size: 12px;
+  font-weight: 800;
+  color: #e2e8f0;
+  text-align: center;
+}
+
 /* DEV section (only injected by src/devTools.js on 10.* hosts) */
 .dev-section {
   border-top: 1px dashed var(--border);
