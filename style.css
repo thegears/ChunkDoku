@@ -393,8 +393,18 @@ body.is-transitioning {
   z-index: 40;
 }
 
+.modal-menu-home {
+  z-index: 50;
+  background: rgba(6, 10, 18, 0.44);
+  backdrop-filter: blur(2px);
+}
+
 .modal-sub {
   z-index: 60;
+}
+
+.modal-meta {
+  z-index: 62;
 }
 
 .modal-choice {
@@ -403,6 +413,98 @@ body.is-transitioning {
 
 .modal-end {
   z-index: 70;
+}
+
+.home-card {
+  gap: 16px;
+  text-align: center;
+}
+
+.home-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.home-logo-mark {
+  width: 54px;
+  height: 54px;
+  border-radius: 16px;
+  display: grid;
+  place-items: center;
+  font-size: 30px;
+  font-weight: 800;
+  background: var(--accent-soft);
+  color: var(--accent);
+  border: 1px solid var(--accent);
+  box-shadow: 0 0 22px rgba(56, 189, 248, 0.25);
+}
+
+.home-title {
+  margin: 2px 0 0;
+  font-size: 28px;
+  font-weight: 900;
+  letter-spacing: -0.03em;
+}
+
+.home-tagline {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.meta-balance-pill {
+  margin-top: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: rgba(251, 191, 36, 0.14);
+  border: 1px solid rgba(251, 191, 36, 0.55);
+  color: #fbbf24;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.meta-balance-label {
+  font-size: 11px;
+  font-weight: 700;
+  opacity: 0.9;
+}
+
+.meta-buy-btn {
+  flex-shrink: 0;
+  min-width: 72px;
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(251, 191, 36, 0.72);
+  background: rgba(251, 191, 36, 0.16);
+  color: #fbbf24;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.meta-buy-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+  border-color: var(--border);
+  background: var(--surface-solid);
+  color: var(--text-muted);
+}
+
+.meta-level-pill {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent);
 }
 
 .relics-list {

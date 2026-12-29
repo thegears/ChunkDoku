@@ -1,4 +1,5 @@
 import { TRANSITION_FAILSAFE_MS } from "./constants.js";
+import { META_UPGRADES, getUpgradeCost } from "./meta.js";
 import { RELICS, getRarityInfo, getRelicById, pickRelicChoices } from "./relics.js";
 
 const TUTORIAL_STEPS = [
@@ -30,7 +31,16 @@ export function createModalController({
   onResetInput,
   onRestartRun,
   onRelicPicked,
+  onMetaPurchased,
 }) {
+  const mainMenuModal = document.getElementById("main-menu-modal");
+  const metaModal = document.getElementById("meta-modal");
+  const homeMetaCurrencyEl = document.getElementById("home-meta-currency");
+  const btnHomePlay = document.getElementById("btn-home-play");
+  const btnHomeNew = document.getElementById("btn-home-new");
+  const metaBalanceEl = document.getElementById("meta-modal-balance");
+  const metaListEl = document.getElementById("meta-list");
+
   const pauseModal = document.getElementById("pause-modal");
   const settingsModal = document.getElementById("settings-modal");
   const tutorialModal = document.getElementById("tutorial-modal");
@@ -60,13 +70,15 @@ export function createModalController({
   const tutNextBtn = document.getElementById("btn-tut-next");
   const tutPrevBtn = document.getElementById("btn-tut-prev");
 
+  let activeHome = false;
+  let activeMeta = false;
   let activePause = false;
   let activeSubModal = null; // "settings" | "tutorial" | "relics" | null
   let activeChoiceModal = false;
   let pendingChoiceAfterVictory = false;
   let pendingChoiceTier = "boss";
   let activeEndModal = null; // "gameover" | "victory" | null
-  let returnToPause = false;
+  let returnTarget = null; // "pause" | "home" | null
   let tutorialStep = 0;
   let isTransitioning = false;
   let failsafeTimer = 0;
@@ -95,6 +107,8 @@ export function createModalController({
   }
 
   function syncBodyVisibility() {
+    mainMenuModal.hidden = !activeHome;
+    metaModal.hidden = !activeMeta;
     pauseModal.hidden = !activePause;
     settingsModal.hidden = activeSubModal !== "settings";
     tutorialModal.hidden = activeSubModal !== "tutorial";
@@ -103,6 +117,96 @@ export function createModalController({
     gameoverModal.hidden = activeEndModal !== "gameover";
     victoryModal.hidden = activeEndModal !== "victory";
     onBlockChange?.();
+  }
+
+  function syncHomeUI() {
+    homeMetaCurrencyEl.textContent = String(game.state.flags.metaCurrency || 0);
+    const hasRun = game.hasActiveRun();
+    btnHomePlay.textContent = hasRun ? "Devam Et" : "Oyna";
+    btnHomeNew.hidden = !hasRun;
+  }
+
+  function renderMetaShop() {
+    const balance = game.state.flags.metaCurrency || 0;
+    metaBalanceEl.textContent = `✧ ${balance}`;
+    metaListEl.innerHTML = "";
+    for (const up of META_UPGRADES) {
+      const level = game.state.flags.metaUpgrades[up.id] || 0;
+      const cost = getUpgradeCost(up, level);
+      const isMax = cost === null;
+      const canBuy = !isMax && balance >= cost;
+
+      const card = document.createElement("div");
+      card.className = "relic-card";
+      card.innerHTML = `
+        <div class="relic-card-icon" aria-hidden="true">${up.icon}</div>
+        <div class="relic-card-body">
+          <div class="relic-card-head">
+            <span class="relic-card-title">${up.name}</span>
+            <span class="meta-level-pill">Sv. ${level}/${up.maxLevel}</span>
+          </div>
+          <span class="relic-card-desc">${up.desc}</span>
+        </div>
+        <button type="button" class="meta-buy-btn" ${canBuy ? "" : "disabled"}>
+          ${isMax ? "MAX" : `✧ ${cost}`}
+        </button>
+      `;
+      const buyBtn = card.querySelector(".meta-buy-btn");
+      buyBtn.addEventListener("click", () => {
+        const res = game.buyMetaUpgrade(up.id);
+        if (res.ok) {
+          renderMetaShop();
+          syncHomeUI();
+          onMetaPurchased?.(res);
+        }
+      });
+      metaListEl.appendChild(card);
+    }
+  }
+
+  function openHome() {
+    onResetInput?.();
+    activeHome = true;
+    activeMeta = false;
+    activePause = false;
+    activeSubModal = null;
+    activeChoiceModal = false;
+    activeEndModal = null;
+    returnTarget = null;
+    syncHomeUI();
+    syncBodyVisibility();
+    pulseTransition();
+  }
+
+  function closeHome() {
+    activeHome = false;
+    syncBodyVisibility();
+    pulseTransition();
+  }
+
+  function openMetaShop({ fromHome = true } = {}) {
+    onResetInput?.();
+    returnTarget = fromHome ? "home" : "pause";
+    activeHome = false;
+    activePause = false;
+    activeMeta = true;
+    renderMetaShop();
+    syncBodyVisibility();
+    pulseTransition();
+  }
+
+  function closeMetaShop() {
+    activeMeta = false;
+    if (returnTarget === "home") {
+      activeHome = true;
+      syncHomeUI();
+    } else if (returnTarget === "pause") {
+      activePause = true;
+      syncStats();
+    }
+    returnTarget = null;
+    syncBodyVisibility();
+    pulseTransition();
   }
 
   function renderRelicsCatalog() {
@@ -220,8 +324,8 @@ export function createModalController({
 
   function syncStats() {
     const { solvedChunks, chunkCount } = game.getStats();
-    const { bestSolvedChunks, totalSolvedChunks } = game.state.flags;
-    pauseStatsEl.textContent = `Bu oyun: ${solvedChunks}/${chunkCount} · Rekor: ${bestSolvedChunks} · Toplam: ${totalSolvedChunks}`;
+    const { bestSolvedChunks, totalSolvedChunks, metaCurrency } = game.state.flags;
+    pauseStatsEl.textContent = `Bu oyun: ${solvedChunks}/${chunkCount} · Rekor: ${bestSolvedChunks} · Öz: ✧${metaCurrency || 0} · Toplam: ${totalSolvedChunks}`;
   }
 
   function syncSettingsUI() {
@@ -246,6 +350,8 @@ export function createModalController({
 
   function openPause() {
     onResetInput?.();
+    activeHome = false;
+    activeMeta = false;
     activePause = true;
     activeSubModal = null;
     syncStats();
@@ -256,14 +362,16 @@ export function createModalController({
   function closePause() {
     activePause = false;
     activeSubModal = null;
-    returnToPause = false;
+    returnTarget = null;
     syncBodyVisibility();
     pulseTransition();
   }
 
-  function openSubModal(name, { fromPause = false } = {}) {
+  function openSubModal(name, { fromPause = false, fromHome = false } = {}) {
     onResetInput?.();
-    returnToPause = fromPause;
+    returnTarget = fromPause ? "pause" : fromHome ? "home" : null;
+    activeHome = false;
+    activePause = false;
     activeSubModal = name;
     if (name === "settings") syncSettingsUI();
     if (name === "relics") renderRelicsCatalog();
@@ -281,13 +389,16 @@ export function createModalController({
     if (closing === "tutorial") {
       game.markTutorialSeen();
     }
-    if (returnToPause) {
+    if (returnTarget === "pause") {
       activePause = true;
-      returnToPause = false;
       syncStats();
+    } else if (returnTarget === "home") {
+      activeHome = true;
+      syncHomeUI();
     } else {
       activePause = false;
     }
+    returnTarget = null;
     syncBodyVisibility();
     pulseTransition();
   }
@@ -295,6 +406,8 @@ export function createModalController({
   function handleEscape() {
     if (activeChoiceModal) {
       closeRelicChoice();
+    } else if (activeMeta) {
+      closeMetaShop();
     } else if (activeEndModal === "victory") {
       closeEndModal({ allowQueuedChoice: true });
     } else if (activeEndModal === "gameover") {
@@ -303,6 +416,8 @@ export function createModalController({
       closeSubModal();
     } else if (activePause) {
       closePause();
+    } else if (activeHome) {
+      if (game.hasActiveRun()) closeHome();
     } else {
       openPause();
     }
@@ -317,6 +432,30 @@ export function createModalController({
   });
 
   // Button wiring
+  btnHomePlay.addEventListener("click", () => {
+    if (!game.hasActiveRun()) {
+      closeHome();
+      onRestartRun?.();
+    } else {
+      closeHome();
+    }
+  });
+  btnHomeNew.addEventListener("click", () => {
+    closeHome();
+    onRestartRun?.();
+  });
+  document.getElementById("btn-home-meta").addEventListener("click", () =>
+    openMetaShop({ fromHome: true })
+  );
+  document.getElementById("btn-home-tutorial").addEventListener("click", () =>
+    openSubModal("tutorial", { fromHome: true })
+  );
+  document.getElementById("btn-home-settings").addEventListener("click", () =>
+    openSubModal("settings", { fromHome: true })
+  );
+  document.getElementById("btn-meta-close").addEventListener("click", closeMetaShop);
+  document.getElementById("btn-pause-home").addEventListener("click", openHome);
+
   document.getElementById("btn-pause-resume").addEventListener("click", closePause);
   document.getElementById("btn-open-relics").addEventListener("click", () =>
     openSubModal("relics", { fromPause: true })
@@ -375,16 +514,21 @@ export function createModalController({
 
   return {
     pauseDevSlot,
+    openHome,
+    closeHome,
+    openMetaShop,
     openPause,
     closePause,
     openGameOver,
     openVictory,
     openRelicChoice,
     closeEndModal,
-    openTutorialFirstVisit: () => openSubModal("tutorial", { fromPause: false }),
+    openTutorialFirstVisit: () => openSubModal("tutorial", { fromHome: true }),
     handleEscape,
     isBlocked: () =>
       isTransitioning ||
+      activeHome ||
+      activeMeta ||
       activePause ||
       activeSubModal !== null ||
       activeChoiceModal ||

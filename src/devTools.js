@@ -198,6 +198,11 @@ export function mountDevSection(container, { game, camera, callbacks }) {
     callbacks.onOpenRelicChoice();
   });
 
+  addBtn("+100 Öz", () => {
+    game.grantMetaCurrency(100);
+    callbacks.onToast(`DEV: +100 Öz (Toplam: ✧${game.state.flags.metaCurrency})`);
+  });
+
   section.append(heading, grid);
   container.appendChild(section);
 }

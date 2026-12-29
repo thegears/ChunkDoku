@@ -9,6 +9,7 @@ import {
   ZONE_TIERS,
 } from "./constants.js";
 import { createEmptyGrid, generateChunkPuzzle } from "./generator.js";
+import { META_UPGRADE_BY_ID, getMetaBonuses, getUpgradeCost } from "./meta.js";
 import { MAX_RELIC_SLOTS, RELIC_BY_ID } from "./relics.js";
 import {
   clearGameState,
@@ -209,7 +210,9 @@ export function createGameState() {
     const isBoss = nextIndex % BOSS_EVERY === 0;
     const tier = isBoss ? "elite" : getSlotTier(cx, cy, nextIndex);
     const tierCfg = ZONE_TIERS[tier] || ZONE_TIERS.standard;
-    const cluesToRemove = isBoss ? BOSS_CLUES_TO_REMOVE : tierCfg.cluesToRemove;
+    const metaBonuses = getMetaBonuses(state.flags.metaUpgrades);
+    const baseRemovals = isBoss ? BOSS_CLUES_TO_REMOVE : tierCfg.cluesToRemove;
+    const cluesToRemove = Math.max(24, baseRemovals - metaBonuses.bonusClues);
 
     const generated = generateChunkPuzzle(prefilled, cluesToRemove);
     if (!generated) return { ok: false, reason: "conflict" };
@@ -242,7 +245,10 @@ export function createGameState() {
     state.lastActiveChunk = { cx, cy };
 
     // Refresh Shield relic on every newly opened chunk and trigger Radar auto-reveal
-    if (hasRelic("shield")) state.shieldReady = true;
+    // Shield can come from either the Shield relic or the permanent First Shield meta upgrade
+    if (hasRelic("shield") || getMetaBonuses(state.flags.metaUpgrades).startsWithShield) {
+      state.shieldReady = true;
+    }
     const radarRevealed = nextIndex > 1 ? applyRadarToChunk(chunk) : 0;
 
     if (state.chunks.size > state.flags.bestChunks) {
@@ -358,7 +364,10 @@ export function createGameState() {
         wrongEntry = true;
         state.combo = 0;
         state.lastErrorFlash = { gx, gy, at: performance.now() };
-        if (hasRelic("shield") && state.shieldReady) {
+        if (
+          (hasRelic("shield") || getMetaBonuses(state.flags.metaUpgrades).startsWithShield) &&
+          state.shieldReady
+        ) {
           state.shieldReady = false;
           shieldBlocked = true;
         } else {
@@ -410,7 +419,10 @@ export function createGameState() {
     const newlySolved = [];
     let offerRelic = false;
     let rewardSourceTier = "standard";
+    let metaEarned = 0;
+    const metaBonuses = getMetaBonuses(state.flags.metaUpgrades);
     const tierRank = { standard: 1, risky: 2, elite: 3, boss: 4 };
+    const metaByTier = { standard: 15, risky: 30, elite: 45, boss: 60 };
     for (const chunk of getChunksContainingCell(gx, gy)) {
       if (!chunk.solved && isChunkCorrect(chunk)) {
         chunk.solved = true;
@@ -419,9 +431,11 @@ export function createGameState() {
         const tierCfg = ZONE_TIERS[chunk.tier] || ZONE_TIERS.standard;
         const src = chunk.isBoss ? "boss" : chunk.tier || "standard";
         if (tierRank[src] > tierRank[rewardSourceTier]) rewardSourceTier = src;
-        const bonus = chunk.isBoss ? Math.max(150, tierCfg.reward) : tierCfg.reward;
+        const rawBonus = chunk.isBoss ? Math.max(150, tierCfg.reward) : tierCfg.reward;
+        const bonus = Math.round(rawBonus * metaBonuses.rewardMult);
         state.energy += bonus;
         reward += bonus;
+        metaEarned += metaByTier[src] || 15;
         if (chunk.isBoss || tierCfg.relicChance >= 1 || Math.random() < tierCfg.relicChance) {
           offerRelic = true;
         }
@@ -433,6 +447,10 @@ export function createGameState() {
     }
 
     let flagsDirty = false;
+    if (metaEarned > 0) {
+      state.flags.metaCurrency += metaEarned;
+      flagsDirty = true;
+    }
     if (state.energy > state.flags.bestScore) {
       state.flags.bestScore = state.energy;
       flagsDirty = true;
@@ -462,6 +480,7 @@ export function createGameState() {
       offerRelic,
       rewardSourceTier,
       reward,
+      metaEarned,
       triggerGameOver,
       triggerVictory,
     };
@@ -486,7 +505,8 @@ export function createGameState() {
   }
 
   function resetNewGame() {
-    // Only clears run progress; settings & persistent flags (tutorialSeen, records) stay intact
+    // Only clears run progress; settings & persistent meta/flags stay intact
+    const metaBonuses = getMetaBonuses(state.flags.metaUpgrades);
     clearGameState();
     state.chunks.clear();
     state.cells.clear();
@@ -494,18 +514,41 @@ export function createGameState() {
     state.hoveredSlot = null;
     state.lastActiveChunk = { cx: 0, cy: 0 };
     state.undoStack = [];
-    state.hp = DEFAULT_MAX_HP;
-    state.maxHp = DEFAULT_MAX_HP;
+    state.maxHp = DEFAULT_MAX_HP + metaBonuses.bonusMaxHp;
+    state.hp = state.maxHp;
     state.energy = 0;
     state.combo = 0;
     state.maxCombo = 0;
     state.relics = [];
-    state.shieldReady = false;
+    state.shieldReady = metaBonuses.startsWithShield;
     state.gameOver = false;
     state.victoryShown = false;
     state.lastErrorFlash = null;
     state.devPreviewGhosts = false;
     addChunk(0, 0);
+  }
+
+  function buyMetaUpgrade(upgradeId) {
+    const upgrade = META_UPGRADE_BY_ID[upgradeId];
+    if (!upgrade) return { ok: false, reason: "invalid" };
+    const current = state.flags.metaUpgrades[upgradeId] || 0;
+    const cost = getUpgradeCost(upgrade, current);
+    if (cost === null) return { ok: false, reason: "max" };
+    if (state.flags.metaCurrency < cost) return { ok: false, reason: "funds" };
+
+    state.flags.metaCurrency -= cost;
+    state.flags.metaUpgrades[upgradeId] = current + 1;
+    saveFlags(state.flags);
+    return { ok: true, upgrade, level: current + 1, cost };
+  }
+
+  function grantMetaCurrency(amount) {
+    state.flags.metaCurrency = Math.max(0, Math.floor(state.flags.metaCurrency + amount));
+    saveFlags(state.flags);
+  }
+
+  function hasActiveRun() {
+    return !state.gameOver && state.chunks.size > 0;
   }
 
   function updateSettings(partial) {
@@ -616,6 +659,9 @@ export function createGameState() {
     setValue,
     undo,
     resetNewGame,
+    buyMetaUpgrade,
+    grantMetaCurrency,
+    hasActiveRun,
     updateSettings,
     markTutorialSeen,
     getActiveTheme,

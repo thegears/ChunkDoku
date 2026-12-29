@@ -115,6 +115,10 @@ const modals = createModalController({
     }
     refresh();
   },
+  onMetaPurchased: (res) => {
+    showToast(`${res.upgrade.icon} ${res.upgrade.name} Sv.${res.level} açıldı!`);
+    refresh();
+  },
 });
 
 // DEV section is strictly mounted only on 10.* local network hosts
@@ -165,10 +169,11 @@ function handleNumberInput(num) {
       }
     }
     const solvedBoss = result.newlySolved.some((c) => c.isBoss);
+    const metaMsg = result.metaEarned > 0 ? ` · +${result.metaEarned} Öz` : "";
     showToast(
       solvedBoss
-        ? `Boss çözüldü! +${result.reward} Enerji`
-        : `Parça çözüldü! +${result.reward} Enerji`
+        ? `Boss çözüldü! +${result.reward} Enerji${metaMsg}`
+        : `Parça çözüldü! +${result.reward} Enerji${metaMsg}`
     );
   }
   refresh();
@@ -285,9 +290,11 @@ window.addEventListener("resize", () => {
   requestRender();
 });
 
-// First visit: go straight to the interactive How-To-Play screen; restore Game Over if persisted
+// First visit: interactive How-To-Play -> Main Menu; returning: Main Menu over misty atlas
 if (!game.state.flags.tutorialSeen) {
   modals.openTutorialFirstVisit();
 } else if (game.state.gameOver) {
   modals.openGameOver();
+} else {
+  modals.openHome();
 }

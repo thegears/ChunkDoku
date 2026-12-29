@@ -1,4 +1,5 @@
 import { STORAGE_KEYS } from "./constants.js";
+import { createDefaultMetaUpgrades, normalizeMetaUpgrades } from "./meta.js";
 
 const DEFAULT_SETTINGS = {
   theme: "slate",
@@ -11,6 +12,8 @@ const DEFAULT_FLAGS = {
   bestSolvedChunks: 0,
   bestScore: 0,
   totalSolvedChunks: 0,
+  metaCurrency: 0,
+  metaUpgrades: createDefaultMetaUpgrades(),
 };
 
 function readJson(key) {
@@ -87,6 +90,11 @@ export function clearGameState() {
   }
 }
 
+export function hasSavedRun() {
+  const data = loadGameState();
+  return Boolean(data && !data.gameOver && data.chunks.length > 0);
+}
+
 /* ---- Persistent Settings (preserved across New Game) ---- */
 export function loadSettings() {
   const saved = readJson(STORAGE_KEYS.settings);
@@ -104,10 +112,12 @@ export function saveSettings(settings) {
   });
 }
 
-/* ---- Persistent Flags & Records (preserved across New Game) ---- */
+/* ---- Persistent Flags, Records & Meta Progression (preserved across New Game) ---- */
 export function loadFlags() {
   const saved = readJson(STORAGE_KEYS.flags);
-  if (!saved || typeof saved !== "object") return { ...DEFAULT_FLAGS };
+  if (!saved || typeof saved !== "object") {
+    return { ...DEFAULT_FLAGS, metaUpgrades: createDefaultMetaUpgrades() };
+  }
   return {
     tutorialSeen: Boolean(saved.tutorialSeen),
     bestChunks: Number.isFinite(saved.bestChunks)
@@ -118,6 +128,8 @@ export function loadFlags() {
     bestSolvedChunks: Number.isFinite(saved.bestSolvedChunks) ? saved.bestSolvedChunks : 0,
     bestScore: Number.isFinite(saved.bestScore) ? saved.bestScore : 0,
     totalSolvedChunks: Number.isFinite(saved.totalSolvedChunks) ? saved.totalSolvedChunks : 0,
+    metaCurrency: Number.isFinite(saved.metaCurrency) ? Math.max(0, Math.floor(saved.metaCurrency)) : 0,
+    metaUpgrades: normalizeMetaUpgrades(saved.metaUpgrades),
   };
 }
 
@@ -128,5 +140,7 @@ export function saveFlags(flags) {
     bestSolvedChunks: Math.max(0, Math.floor(flags.bestSolvedChunks || 0)),
     bestScore: Math.max(0, Math.floor(flags.bestScore || 0)),
     totalSolvedChunks: Math.max(0, Math.floor(flags.totalSolvedChunks || 0)),
+    metaCurrency: Math.max(0, Math.floor(flags.metaCurrency || 0)),
+    metaUpgrades: normalizeMetaUpgrades(flags.metaUpgrades),
   });
 }
