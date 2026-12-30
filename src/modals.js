@@ -1,8 +1,11 @@
+import { ACHIEVEMENTS } from "./achievements.js";
 import { TRANSITION_FAILSAFE_MS } from "./constants.js";
 import { applyDomTranslations, t } from "./i18n.js";
 import { META_UPGRADES, getUpgradeCost } from "./meta.js";
+import { renderMapSilhouette } from "./minimap.js";
+import { formatDailyShareText } from "./modes.js";
 import { REGION_RARITIES, REGIONS, getRegionAtChunk, getRegionById } from "./regions.js";
-import { RELICS, getRarityInfo, getRelicById, pickRelicChoices } from "./relics.js";
+import { MAX_RELIC_LEVEL, RELICS, getRarityInfo, getRelicById, getTempBuffById, pickRelicChoices } from "./relics.js";
 import { clearAllStorage } from "./storage.js";
 
 const TUTORIAL_STEPS = [
@@ -26,6 +29,7 @@ export function createModalController({
   onStartNormal,
   onStartDaily,
   onStartFree,
+  onAmbientChange,
   onToast,
 }) {
   const mainMenuModal = document.getElementById("main-menu-modal");
@@ -39,6 +43,11 @@ export function createModalController({
   const ctaTitleEl = document.getElementById("cta-title");
   const ctaMetaEl = document.getElementById("cta-meta");
   const btnHomeNew = document.getElementById("btn-home-new");
+  const homeNewConfirmBox = document.getElementById("home-new-confirm");
+  const btnHomeNewConfirm = document.getElementById("btn-home-new-confirm");
+  const btnHomeNewCancel = document.getElementById("btn-home-new-cancel");
+  const btnHomeMeta = document.getElementById("btn-home-meta");
+  const homeMetaDotEl = document.getElementById("home-meta-dot");
   const homeAtlasSubEl = document.getElementById("home-atlas-sub");
   const homeMetaSubEl = document.getElementById("home-meta-sub");
   const btnModeDaily = document.getElementById("btn-mode-daily");
@@ -47,9 +56,17 @@ export function createModalController({
   const metaListEl = document.getElementById("meta-list");
   const atlasModal = document.getElementById("atlas-modal");
   const atlasProgressEl = document.getElementById("atlas-progress");
+  const atlasProgressBarEl = document.getElementById("atlas-progress-bar");
   const atlasGridEl = document.getElementById("atlas-grid");
   const atlasTabs = document.querySelectorAll("[data-atlas-filter]");
   const btnHomeAtlas = document.getElementById("btn-home-atlas");
+  const achievementsModal = document.getElementById("achievements-modal");
+  const achievementsProgressEl = document.getElementById("achievements-progress");
+  const achievementsProgressBarEl = document.getElementById("achievements-progress-bar");
+  const achievementsListEl = document.getElementById("achievements-list");
+  const dailyCompleteModal = document.getElementById("daily-complete-modal");
+  const dailySharePreviewEl = document.getElementById("daily-share-preview");
+  const goMapCanvas = document.getElementById("go-map-canvas");
 
   const pauseModal = document.getElementById("pause-modal");
   const pauseRegionEl = document.getElementById("pause-region");
@@ -57,6 +74,7 @@ export function createModalController({
   const pStatSolved = document.getElementById("p-stat-solved");
   const pStatRegions = document.getElementById("p-stat-regions");
   const pStatGold = document.getElementById("p-stat-gold");
+  const pauseBuffsEl = document.getElementById("pause-buffs");
   const btnPauseNewTrigger = document.getElementById("btn-pause-new-trigger");
   const pauseNewConfirmBox = document.getElementById("pause-new-confirm");
   const btnPauseNewCancel = document.getElementById("btn-pause-new-cancel");
@@ -64,6 +82,7 @@ export function createModalController({
   const tutorialModal = document.getElementById("tutorial-modal");
   const relicsModal = document.getElementById("relics-modal");
   const relicsProgressEl = document.getElementById("relics-progress");
+  const relicsProgressBarEl = document.getElementById("relics-progress-bar");
   const relicTabs = document.querySelectorAll("[data-relic-filter]");
   const relicChoiceModal = document.getElementById("relic-choice-modal");
   const relicsListEl = document.getElementById("relics-list");
@@ -84,6 +103,7 @@ export function createModalController({
   const langButtons = document.querySelectorAll("[data-lang-option]");
   const themeButtons = document.querySelectorAll("[data-theme-option]");
   const toggleSound = document.getElementById("toggle-sound");
+  const toggleAmbient = document.getElementById("toggle-ambient");
   const sliderVolume = document.getElementById("slider-volume");
   const volumeLabel = document.getElementById("volume-label");
   const toggleHaptics = document.getElementById("toggle-haptics");
@@ -107,6 +127,9 @@ export function createModalController({
   let activeHome = false;
   let activeMeta = false;
   let activeAtlas = false;
+  let activeAchievements = false;
+  let activeDailyComplete = false;
+  let activeDailyShareText = "";
   let activeStats = false;
   let activePause = false;
   let activeSubModal = null; // "settings" | "tutorial" | "relics" | null
@@ -146,6 +169,8 @@ export function createModalController({
     mainMenuModal.hidden = !activeHome;
     metaModal.hidden = !activeMeta;
     atlasModal.hidden = !activeAtlas;
+    if (achievementsModal) achievementsModal.hidden = !activeAchievements;
+    if (dailyCompleteModal) dailyCompleteModal.hidden = !activeDailyComplete;
     statsModal.hidden = !activeStats;
     pauseModal.hidden = !activePause;
     settingsModal.hidden = activeSubModal !== "settings";
@@ -184,6 +209,16 @@ export function createModalController({
         })
       : t(l, "home.startSub");
     btnHomeNew.hidden = !hasRun;
+    if (homeNewConfirmBox) homeNewConfirmBox.hidden = true;
+
+    const balance = flags.metaCurrency || 0;
+    const canAffordAny = META_UPGRADES.some((up) => {
+      const lvl = flags.metaUpgrades?.[up.id] || 0;
+      const cost = getUpgradeCost(up, lvl);
+      return cost !== null && balance >= cost;
+    });
+    if (homeMetaDotEl) homeMetaDotEl.hidden = !canAffordAny;
+    if (btnHomeMeta) btnHomeMeta.classList.toggle("has-affordable", canAffordAny);
 
     homeAtlasSubEl.textContent = `${found.length}/${REGIONS.length} · ${lastRegion.name}`;
     const totalLvl = Object.values(flags.metaUpgrades || {}).reduce((s, v) => s + v, 0);
@@ -229,6 +264,8 @@ export function createModalController({
     activeHome = false;
     activeStats = true;
     renderStatsModal();
+    if (goMapCanvas) renderMapSilhouette(goMapCanvas, game);
+
     syncBodyVisibility();
     pulseTransition();
   }
@@ -240,6 +277,80 @@ export function createModalController({
       syncHomeUI();
     }
     returnTarget = null;
+    if (goMapCanvas) renderMapSilhouette(goMapCanvas, game);
+
+    syncBodyVisibility();
+    pulseTransition();
+  }
+
+  function renderAchievementsModal() {
+    if (!achievementsListEl) return;
+    const l = lang();
+    const unlocked = new Set(game.state.flags.unlockedAchievements || []);
+    if (achievementsProgressEl) achievementsProgressEl.textContent = `${unlocked.size}/${ACHIEVEMENTS.length}`;
+    if (achievementsProgressBarEl) {
+      achievementsProgressBarEl.style.width = `${Math.round((unlocked.size / ACHIEVEMENTS.length) * 100)}%`;
+    }
+    achievementsListEl.innerHTML = "";
+    for (const ach of ACHIEVEMENTS) {
+      const done = unlocked.has(ach.id);
+      const card = document.createElement("div");
+      card.className = `relic-card ${done ? "is-owned" : "is-locked"}`;
+      card.innerHTML = `
+        <div class="relic-card-icon" aria-hidden="true">${ach.icon}</div>
+        <div class="relic-card-body">
+          <div class="relic-card-head">
+            <span class="relic-card-title">${t(l, `ach.${ach.id}.name`)}</span>
+            <span class="meta-level-pill">${done ? "✓" : `+✧${ach.rewardMeta}`}</span>
+          </div>
+          <span class="relic-card-desc">${t(l, `ach.${ach.id}.desc`)}</span>
+        </div>
+      `;
+      achievementsListEl.appendChild(card);
+    }
+  }
+
+  function openAchievements() {
+    onResetInput?.();
+    returnTarget = "home";
+    activeHome = false;
+    activeAchievements = true;
+    renderAchievementsModal();
+    syncBodyVisibility();
+    pulseTransition();
+  }
+
+  function closeAchievements() {
+    activeAchievements = false;
+    if (returnTarget === "home") {
+      activeHome = true;
+      syncHomeUI();
+    }
+    returnTarget = null;
+    syncBodyVisibility();
+    pulseTransition();
+  }
+
+  function openDailyComplete(status = null) {
+    onResetInput?.();
+    const ds = status || game.getDailyStatus();
+    activeDailyShareText = formatDailyShareText({
+      dateKey: ds.dateKey,
+      region: ds.region,
+      elapsedSeconds: ds.elapsedSeconds,
+      streak: ds.streak || 1,
+      lang: lang(),
+    });
+    if (dailySharePreviewEl) dailySharePreviewEl.textContent = activeDailyShareText;
+    activeHome = false;
+    activePause = false;
+    activeDailyComplete = true;
+    syncBodyVisibility();
+    pulseTransition();
+  }
+
+  function closeDailyComplete() {
+    activeDailyComplete = false;
     syncBodyVisibility();
     pulseTransition();
   }
@@ -248,6 +359,9 @@ export function createModalController({
     const l = lang();
     const discovered = new Set(game.state.flags.discoveredRegions || []);
     atlasProgressEl.textContent = `${discovered.size}/${REGIONS.length}`;
+    if (atlasProgressBarEl) {
+      atlasProgressBarEl.style.width = `${Math.round((discovered.size / REGIONS.length) * 100)}%`;
+    }
     atlasGridEl.innerHTML = "";
 
     for (const tab of atlasTabs) {
@@ -268,7 +382,7 @@ export function createModalController({
           <span class="codex-item-name">${isFound ? region.name : "???"}</span>
           <span class="codex-item-meta">${
             isFound
-              ? t(l, `rarity.${region.rarity}`)
+              ? `${t(l, `rarity.${region.rarity}`)} · +✧${region.rewardMeta}`
               : t(l, "atlas.minDist", { n: region.minDist })
           }</span>
         </div>
@@ -283,6 +397,8 @@ export function createModalController({
     activeHome = false;
     activeAtlas = true;
     renderAtlasModal();
+    if (goMapCanvas) renderMapSilhouette(goMapCanvas, game);
+
     syncBodyVisibility();
     pulseTransition();
   }
@@ -294,6 +410,8 @@ export function createModalController({
       syncHomeUI();
     }
     returnTarget = null;
+    if (goMapCanvas) renderMapSilhouette(goMapCanvas, game);
+
     syncBodyVisibility();
     pulseTransition();
   }
@@ -347,12 +465,16 @@ export function createModalController({
     activeEndModal = null;
     returnTarget = null;
     syncHomeUI();
+    if (goMapCanvas) renderMapSilhouette(goMapCanvas, game);
+
     syncBodyVisibility();
     pulseTransition();
   }
 
   function closeHome() {
     activeHome = false;
+    if (goMapCanvas) renderMapSilhouette(goMapCanvas, game);
+
     syncBodyVisibility();
     pulseTransition();
   }
@@ -364,6 +486,8 @@ export function createModalController({
     activePause = false;
     activeMeta = true;
     renderMetaShop();
+    if (goMapCanvas) renderMapSilhouette(goMapCanvas, game);
+
     syncBodyVisibility();
     pulseTransition();
   }
@@ -378,6 +502,8 @@ export function createModalController({
       syncStats();
     }
     returnTarget = null;
+    if (goMapCanvas) renderMapSilhouette(goMapCanvas, game);
+
     syncBodyVisibility();
     pulseTransition();
   }
@@ -385,6 +511,9 @@ export function createModalController({
   function renderRelicsCatalog() {
     const l = lang();
     if (relicsProgressEl) relicsProgressEl.textContent = `${game.state.relics.length}/${RELICS.length}`;
+    if (relicsProgressBarEl) {
+      relicsProgressBarEl.style.width = `${Math.round((game.state.relics.length / RELICS.length) * 100)}%`;
+    }
     relicsListEl.innerHTML = "";
 
     for (const tab of relicTabs) {
@@ -408,11 +537,15 @@ export function createModalController({
           : owned
             ? t(l, "relic.stateActive")
             : t(l, `rarity.${rarity.id}`);
+      const descHtml = owned
+        ? `<span class="codex-item-desc">${t(l, `relic.${relic.id}.desc`)}</span>`
+        : "";
       card.innerHTML = `
         <div class="codex-item-icon" aria-hidden="true">${relic.icon}</div>
         <div class="codex-item-body">
           <span class="codex-item-name">${owned ? t(l, `relic.${relic.id}.name`) : "???"}</span>
           <span class="codex-item-meta">${stateTag}</span>
+          ${descHtml}
         </div>
       `;
       card.title = t(l, `relic.${relic.id}.desc`);
@@ -420,45 +553,86 @@ export function createModalController({
     }
   }
 
-  function openRelicChoice(sourceTier = "standard") {
+  function openRelicChoice(sourceTier = "standard", sourceSize = 8) {
     const l = lang();
     onResetInput?.();
     activePause = false;
     activeSubModal = null;
     activeEndModal = null;
     activeChoiceModal = true;
-    const choices = pickRelicChoices(game.state.relics, 3, sourceTier);
+    // Relics appear on 8x8 / 10x10 chunks when there's an open slot OR an upgradable relic
+    const hasOpenRelicSlot = game.state.relics.length < 3;
+    const hasUpgradable = game.state.relics.some((id) => game.getRelicLevel(id) < MAX_RELIC_LEVEL);
+    const isRelicOffer = sourceSize >= 8 && (hasOpenRelicSlot || hasUpgradable);
+    const choices = pickRelicChoices(game.state.relics, 3, sourceTier, {
+      allowRelics: isRelicOffer,
+      relicLevels: game.state.relicLevels,
+    });
+
+    const titleEl = document.getElementById("relic-choice-title");
+    const subEl = relicChoiceModal?.querySelector(".modal-subtitle");
+    if (titleEl) {
+      titleEl.textContent = isRelicOffer
+        ? l === "en"
+          ? "Choose a Relic"
+          : "Yadigar Seç"
+        : l === "en"
+          ? "Choose a Reward"
+          : "Ödül Seç";
+    }
+    if (subEl) {
+      subEl.textContent = isRelicOffer
+        ? l === "en"
+          ? "Permanent effect (max 3 slots)"
+          : "Kalıcı etki (maks. 3 slot)"
+        : l === "en"
+          ? "Valid for next board only"
+          : "Sadece sonraki chunk için geçerli";
+    }
+
     relicChoiceListEl.innerHTML = "";
-    for (const relic of choices) {
-      const rarity = getRarityInfo(relic.rarity);
+    for (const item of choices) {
+      const rarity = getRarityInfo(item.rarity);
+      const isTemp = Boolean(item.isTempBuff);
+      const title = isTemp ? item.name : t(l, `relic.${item.id}.name`);
+      const desc = isTemp ? item.desc : t(l, `relic.${item.id}.desc`);
+      const badgeLabel = isTemp
+        ? (l === "en" ? "1 Board" : "1 Chunk")
+        : item.isUpgrade
+          ? `Lv.${item.nextLevel - 1}→${item.nextLevel}`
+          : t(l, `rarity.${rarity.id}`);
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = `relic-card rarity-${rarity.id}`;
       btn.innerHTML = `
-        <div class="relic-card-icon" aria-hidden="true">${relic.icon}</div>
+        <div class="relic-card-icon" aria-hidden="true">${item.icon}</div>
         <div class="relic-card-body">
           <div class="relic-card-head">
-            <span class="relic-card-title">${t(l, `relic.${relic.id}.name`)}</span>
-            <span class="rarity-badge">${t(l, `rarity.${rarity.id}`)}</span>
+            <span class="relic-card-title">${title}</span>
+            <span class="rarity-badge">${badgeLabel}</span>
           </div>
-          <span class="relic-card-desc">${t(l, `relic.${relic.id}.desc`)}</span>
+          <span class="relic-card-desc">${desc}</span>
         </div>
       `;
       btn.addEventListener("click", () => {
-        const res = game.addRelic(relic.id);
+        const res = isTemp ? game.addTempBuff(item.id) : game.addRelic(item.id);
         activeChoiceModal = false;
         syncBodyVisibility();
         pulseTransition();
-        onRelicPicked?.(getRelicById(relic.id), res);
+        onRelicPicked?.(isTemp ? item : getRelicById(item.id), res);
       });
       relicChoiceListEl.appendChild(btn);
     }
+    if (goMapCanvas) renderMapSilhouette(goMapCanvas, game);
+
     syncBodyVisibility();
     pulseTransition();
   }
 
   function closeRelicChoice() {
     activeChoiceModal = false;
+    if (goMapCanvas) renderMapSilhouette(goMapCanvas, game);
+
     syncBodyVisibility();
     pulseTransition();
   }
@@ -521,12 +695,16 @@ export function createModalController({
       }
     }
 
+    if (goMapCanvas) renderMapSilhouette(goMapCanvas, game);
+
     syncBodyVisibility();
     pulseTransition();
   }
 
   function closeEndModal() {
     activeEndModal = null;
+    if (goMapCanvas) renderMapSilhouette(goMapCanvas, game);
+
     syncBodyVisibility();
     pulseTransition();
   }
@@ -534,7 +712,10 @@ export function createModalController({
   function syncStats() {
     const { solvedChunks } = game.getStats();
     const reg = game.getActiveRegionInfo();
-    if (pauseRegionEl) pauseRegionEl.textContent = `${reg.icon} ${reg.name}`;
+    const sec = Math.max(0, Math.floor(game.state.elapsedSeconds || 0));
+    const mm = String(Math.floor(sec / 60)).padStart(2, "0");
+    const ss = String(sec % 60).padStart(2, "0");
+    if (pauseRegionEl) pauseRegionEl.textContent = `${reg.icon} ${reg.name} · ${mm}:${ss}`;
     if (pStatHp) {
       pStatHp.textContent = game.state.mode === "free" ? "∞" : `${game.state.hp}/${game.state.maxHp}`;
     }
@@ -543,6 +724,13 @@ export function createModalController({
       pStatRegions.textContent = `${(game.state.flags.discoveredRegions || []).length}/${REGIONS.length}`;
     }
     if (pStatGold) pStatGold.textContent = String(game.state.energy || 0);
+    if (pauseBuffsEl) {
+      const buffs = (game.state.tempBuffs || []).map((id) => getTempBuffById(id)).filter(Boolean);
+      pauseBuffsEl.hidden = buffs.length === 0;
+      pauseBuffsEl.innerHTML = buffs
+        .map((b) => `<span class="pause-buff-chip">${b.icon} ${b.name}</span>`)
+        .join("");
+    }
     if (pauseNewConfirmBox) pauseNewConfirmBox.hidden = true;
     if (btnPauseNewTrigger) btnPauseNewTrigger.hidden = false;
   }
@@ -560,7 +748,12 @@ export function createModalController({
       btn.setAttribute("aria-pressed", String(selected));
     }
     if (toggleSound) toggleSound.checked = Boolean(s.soundEnabled);
-    if (sliderVolume) sliderVolume.value = String(s.volume ?? 70);
+    if (toggleAmbient) toggleAmbient.checked = Boolean(s.ambientEnabled);
+    if (sliderVolume) {
+      sliderVolume.value = String(s.volume ?? 70);
+      sliderVolume.disabled = !s.soundEnabled;
+      sliderVolume.closest(".setting-slider-row")?.classList.toggle("is-disabled", !s.soundEnabled);
+    }
     if (volumeLabel) volumeLabel.textContent = `${s.volume ?? 70}%`;
     if (toggleHaptics) toggleHaptics.checked = Boolean(s.hapticsEnabled);
     if (toggleAutoDim) toggleAutoDim.checked = Boolean(s.autoDimDigits);
@@ -678,6 +871,8 @@ export function createModalController({
     activePause = true;
     activeSubModal = null;
     syncStats();
+    if (goMapCanvas) renderMapSilhouette(goMapCanvas, game);
+
     syncBodyVisibility();
     pulseTransition();
   }
@@ -686,6 +881,8 @@ export function createModalController({
     activePause = false;
     activeSubModal = null;
     returnTarget = null;
+    if (goMapCanvas) renderMapSilhouette(goMapCanvas, game);
+
     syncBodyVisibility();
     pulseTransition();
   }
@@ -702,6 +899,8 @@ export function createModalController({
       tutorialStep = 0;
       renderTutorialStep();
     }
+    if (goMapCanvas) renderMapSilhouette(goMapCanvas, game);
+
     syncBodyVisibility();
     pulseTransition();
   }
@@ -722,6 +921,8 @@ export function createModalController({
       activePause = false;
     }
     returnTarget = null;
+    if (goMapCanvas) renderMapSilhouette(goMapCanvas, game);
+
     syncBodyVisibility();
     pulseTransition();
   }
@@ -729,6 +930,10 @@ export function createModalController({
   function handleEscape() {
     if (activeChoiceModal) {
       closeRelicChoice();
+    } else if (activeDailyComplete) {
+      closeDailyComplete();
+    } else if (activeAchievements) {
+      closeAchievements();
     } else if (activeStats) {
       closeStats();
     } else if (activeAtlas) {
@@ -763,9 +968,32 @@ export function createModalController({
     else if (!game.hasActiveRun()) onRestartRun?.();
   });
   btnHomeNew.addEventListener("click", () => {
+    btnHomeNew.hidden = true;
+    if (homeNewConfirmBox) homeNewConfirmBox.hidden = false;
+  });
+  btnHomeNewCancel?.addEventListener("click", () => {
+    if (homeNewConfirmBox) homeNewConfirmBox.hidden = true;
+    btnHomeNew.hidden = !game.hasActiveRun();
+  });
+  btnHomeNewConfirm?.addEventListener("click", () => {
     closeHome();
     onRestartRun?.();
   });
+  // Backdrop click-to-close on non-critical modals
+  const bindBackdropClose = (el, handler) => {
+    el?.addEventListener("click", (e) => {
+      if (e.target === el) handler();
+    });
+  };
+  bindBackdropClose(pauseModal, closePause);
+  bindBackdropClose(settingsModal, closeSubModal);
+  bindBackdropClose(tutorialModal, closeSubModal);
+  bindBackdropClose(relicsModal, closeSubModal);
+  bindBackdropClose(atlasModal, closeAtlas);
+  bindBackdropClose(achievementsModal, closeAchievements);
+  bindBackdropClose(dailyCompleteModal, closeDailyComplete);
+  bindBackdropClose(statsModal, closeStats);
+  bindBackdropClose(metaModal, closeMetaShop);
   document.getElementById("btn-home-meta").addEventListener("click", () =>
     openMetaShop({ fromHome: true })
   );
@@ -785,7 +1013,27 @@ export function createModalController({
   }
   document.getElementById("btn-home-stats").addEventListener("click", openStats);
   document.getElementById("btn-stats-close").addEventListener("click", closeStats);
-  document.getElementById("btn-home-achievements").addEventListener("click", openAtlas);
+  document.getElementById("btn-home-achievements").addEventListener("click", openAchievements);
+  document.getElementById("btn-achievements-close")?.addEventListener("click", closeAchievements);
+  document.getElementById("btn-daily-close")?.addEventListener("click", closeDailyComplete);
+  document.getElementById("btn-daily-home")?.addEventListener("click", () => {
+    closeDailyComplete();
+    openHome();
+  });
+  document.getElementById("btn-daily-share")?.addEventListener("click", async () => {
+    if (!activeDailyShareText) return;
+    try {
+      await navigator.clipboard.writeText(activeDailyShareText);
+    } catch {
+      const ta = document.createElement("textarea");
+      ta.value = activeDailyShareText;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); } catch {}
+      document.body.removeChild(ta);
+    }
+    onToast?.(t(lang(), "daily.copied"));
+  });
   document.getElementById("btn-home-relics").addEventListener("click", () =>
     openSubModal("relics", { fromHome: true })
   );
@@ -886,6 +1134,15 @@ export function createModalController({
 
   toggleSound?.addEventListener("change", () => {
     game.updateSettings({ soundEnabled: toggleSound.checked });
+    if (sliderVolume) {
+      sliderVolume.disabled = !toggleSound.checked;
+      sliderVolume.closest(".setting-slider-row")?.classList.toggle("is-disabled", !toggleSound.checked);
+    }
+    onAmbientChange?.();
+  });
+  toggleAmbient?.addEventListener("change", () => {
+    game.updateSettings({ ambientEnabled: toggleAmbient.checked });
+    onAmbientChange?.();
   });
   sliderVolume?.addEventListener("input", () => {
     const volume = Number(sliderVolume.value);
@@ -935,6 +1192,7 @@ export function createModalController({
     closePause,
     openGameOver,
     openRelicChoice,
+    openDailyComplete,
     closeEndModal,
     openTutorialFirstVisit: () => openSubModal("tutorial", { fromHome: true }),
     handleEscape,
@@ -943,6 +1201,8 @@ export function createModalController({
       activeHome ||
       activeMeta ||
       activeAtlas ||
+      activeAchievements ||
+      activeDailyComplete ||
       activeStats ||
       activePause ||
       activeSubModal !== null ||

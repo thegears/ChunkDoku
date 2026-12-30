@@ -1,4 +1,4 @@
-const CACHE_VERSION = "chunkdoku-pwa-v6";
+const CACHE_VERSION = "chunkdoku-pwa-v53";
 
 const APP_SHELL = [
   "./",
@@ -10,11 +10,14 @@ const APP_SHELL = [
   "./icons/icon-512.png",
   "./icons/maskable-512.png",
   "./icons/apple-touch-icon.png",
+  "./src/achievements.js",
   "./src/atlas.js",
   "./src/audio.js",
   "./src/camera.js",
   "./src/constants.js",
   "./src/devTools.js",
+  "./src/dioramas.js",
+  "./src/expansion.js",
   "./src/fog.js",
   "./src/fx.js",
   "./src/generator.js",
@@ -23,6 +26,7 @@ const APP_SHELL = [
   "./src/input.js",
   "./src/main.js",
   "./src/meta.js",
+  "./src/minimap.js",
   "./src/modals.js",
   "./src/modes.js",
   "./src/pwa.js",

@@ -5,6 +5,7 @@ export function attachInput(canvas, camera, game, callbacks) {
   let activePointerId = null;
   let lastPinchDist = null;
   let lastPinchMid = null;
+  let pinchCooldownUntil = 0;
   let isDragging = false;
   let movedBeyondTap = false;
 
@@ -27,6 +28,7 @@ export function attachInput(canvas, camera, game, callbacks) {
     activePointerId = null;
     lastPinchDist = null;
     lastPinchMid = null;
+    pinchCooldownUntil = 0;
     isDragging = false;
     movedBeyondTap = false;
     canvas.classList.remove("is-dragging");
@@ -36,13 +38,34 @@ export function attachInput(canvas, camera, game, callbacks) {
     return Boolean(callbacks.isInteractionBlocked?.());
   }
 
+  function findUnlockedSlotCenterAtWorld(wx, wy) {
+    const hitRadius = Math.max(34, 26 / Math.max(0.25, camera.cam.zoom)); // min ~52px screen diameter
+    const list = game.getUnlockedSlots();
+    let best = null;
+    let bestDist = hitRadius;
+    for (const slot of list) {
+      const szCells = slot.size || CHUNK_SIZE;
+      const sz = szCells * CELL_SIZE;
+      const x0 = (slot.x0 ?? slot.cx * STEP) * CELL_SIZE;
+      const y0 = (slot.y0 ?? slot.cy * STEP) * CELL_SIZE;
+      const cx = slot.uiX ?? (x0 + sz / 2);
+      const cy = (slot.uiY ?? (y0 + sz / 2)) - (szCells <= 2 ? 0 : szCells === 4 ? 10 : 6);
+      const dist = Math.hypot(wx - cx, wy - cy);
+      if (dist <= bestDist) {
+        bestDist = dist;
+        best = slot;
+      }
+    }
+    return best;
+  }
+
   function findSlotAtWorld(wx, wy, includeLocked = false) {
-    const size = CHUNK_SIZE * CELL_SIZE;
     const list = includeLocked ? game.getNeighborPreviewSlots() : game.getUnlockedSlots();
     for (const slot of list) {
-      const x0 = slot.cx * STEP * CELL_SIZE;
-      const y0 = slot.cy * STEP * CELL_SIZE;
-      if (wx >= x0 && wx < x0 + size && wy >= y0 && wy < y0 + size) {
+      const sz = (slot.size || CHUNK_SIZE) * CELL_SIZE;
+      const x0 = (slot.x0 ?? slot.cx * STEP) * CELL_SIZE;
+      const y0 = (slot.y0 ?? slot.cy * STEP) * CELL_SIZE;
+      if (wx >= x0 && wx < x0 + sz && wy >= y0 && wy < y0 + sz) {
         return slot;
       }
     }
@@ -51,9 +74,18 @@ export function attachInput(canvas, camera, game, callbacks) {
 
   function handleTap(sx, sy) {
     if (isBlocked()) return;
+    const w = camera.screenToWorld(sx, sy);
+
+    // 1) Highest priority: visible unlocked '+' button circle (never swallowed by nearby cells)
+    const centerSlot = findUnlockedSlotCenterAtWorld(w.x, w.y);
+    if (centerSlot) {
+      callbacks.onExpandSlot(centerSlot);
+      return;
+    }
+
+    // 2) Open chunk cells
     const { gx, gy } = camera.screenToCell(sx, sy);
     const cell = game.getCell(gx, gy);
-
     if (cell) {
       game.state.selected = { gx, gy };
       game.persist();
@@ -61,7 +93,7 @@ export function attachInput(canvas, camera, game, callbacks) {
       return;
     }
 
-    const w = camera.screenToWorld(sx, sy);
+    // 3) Full bounding box of unlocked / locked neighbor slots
     const slot = findSlotAtWorld(w.x, w.y, true);
     if (slot) {
       if (slot.unlocked) {
@@ -174,8 +206,9 @@ export function attachInput(canvas, camera, game, callbacks) {
       if (lastPinchMid) {
         camera.panByScreenDelta(mid.x - lastPinchMid.x, mid.y - lastPinchMid.y);
       }
-      if (lastPinchDist && dist > 10) {
-        camera.zoomAt(mid.x, mid.y, dist / lastPinchDist);
+      if (lastPinchDist && dist > 10 && Math.abs(dist - lastPinchDist) >= 1.5) {
+        const clampedFactor = Math.max(0.86, Math.min(1.16, dist / lastPinchDist));
+        camera.zoomAt(mid.x, mid.y, clampedFactor);
       }
       lastPinchDist = dist;
       lastPinchMid = mid;
@@ -184,9 +217,11 @@ export function attachInput(canvas, camera, game, callbacks) {
     }
 
     if (activePointerId !== null && activePointerId !== e.pointerId) return;
+    if (performance.now() < pinchCooldownUntil) return;
 
+    const threshold = e.pointerType === "touch" ? 10 : TAP_THRESHOLD;
     const totalMove = Math.hypot(entry.x - entry.startX, entry.y - entry.startY);
-    if (totalMove > TAP_THRESHOLD) {
+    if (totalMove > threshold) {
       movedBeyondTap = true;
       isDragging = true;
       canvas.classList.add("is-dragging");
@@ -203,10 +238,16 @@ export function attachInput(canvas, camera, game, callbacks) {
     safeReleasePointerCapture(e.pointerId);
     if (!entry) return;
 
-    const shouldTap = pointers.size === 1 && !movedBeyondTap && e.type === "pointerup";
+    const wasPinching = pointers.size >= 2;
+    const shouldTap =
+      pointers.size === 1 &&
+      !movedBeyondTap &&
+      e.type === "pointerup" &&
+      performance.now() >= pinchCooldownUntil;
     pointers.delete(e.pointerId);
 
     if (pointers.size < 2) {
+      if (wasPinching) pinchCooldownUntil = performance.now() + 160;
       lastPinchDist = null;
       lastPinchMid = null;
     }
@@ -247,11 +288,21 @@ export function attachInput(canvas, camera, game, callbacks) {
     }
     if (isBlocked()) return;
 
+    if (e.shiftKey && e.code >= "Digit1" && e.code <= "Digit9") {
+      e.preventDefault();
+      callbacks.onQuickNote?.(Number(e.code.slice(5)));
+      return;
+    }
     if (e.key >= "1" && e.key <= "9") {
       callbacks.onNumberInput(Number(e.key));
       return;
     }
-    if (e.key === "Backspace" || e.key === "Delete" || e.key === "0") {
+    if (e.key === "0") {
+      const sz = game.getActiveChunk()?.size || 8;
+      callbacks.onNumberInput(sz === 10 ? 10 : 0);
+      return;
+    }
+    if (e.key === "Backspace" || e.key === "Delete" || e.key.toLowerCase() === "x") {
       callbacks.onNumberInput(0);
       return;
     }
@@ -262,6 +313,14 @@ export function attachInput(canvas, camera, game, callbacks) {
     }
     if (e.key.toLowerCase() === "n") {
       callbacks.onToggleNotes();
+      return;
+    }
+    if (e.key.toLowerCase() === "h") {
+      callbacks.onHint?.();
+      return;
+    }
+    if (e.key.toLowerCase() === "m") {
+      callbacks.onToggleMinimap?.();
       return;
     }
     if (e.key.toLowerCase() === "c") {

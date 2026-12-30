@@ -576,7 +576,8 @@ export function drawAtlasLandmarks(fctx, bounds, themeName) {
  * (skipped whenever an active chunk overlaps the center so boards stay unobstructed).
  */
 export function drawRegionLabels(ctx, bounds, chunks, discoveredSet, zoom, themeName) {
-  if (zoom < 0.24 || themeName === "light") return;
+  if (zoom < 0.24) return;
+  const isLight = themeName === "light";
   const centers = getVisibleRegionCenters(bounds, 220);
   const discovered = discoveredSet instanceof Set ? discoveredSet : new Set(discoveredSet || []);
 
@@ -611,15 +612,21 @@ export function drawRegionLabels(ctx, bounds, chunks, discoveredSet, zoom, theme
     const px = site.wx - pw / 2;
     const py = site.wy + 68 - ph / 2;
 
-    ctx.fillStyle = "rgba(10, 15, 26, 0.72)";
-    ctx.strokeStyle = isFound ? site.region.accentColor : "rgba(148, 163, 184, 0.42)";
+    ctx.fillStyle = isLight ? "rgba(255, 255, 255, 0.86)" : "rgba(10, 15, 26, 0.74)";
+    ctx.strokeStyle = isFound
+      ? site.region.accentColor
+      : isLight
+        ? "rgba(71, 85, 105, 0.32)"
+        : "rgba(148, 163, 184, 0.42)";
     ctx.lineWidth = Math.max(1, 1.4 * scale);
     ctx.beginPath();
     ctx.roundRect(px, py, pw, ph, 999);
     ctx.fill();
     ctx.stroke();
 
-    ctx.fillStyle = isFound ? site.region.accentColor : "#cbd5e1";
+    ctx.fillStyle = isFound
+      ? (isLight ? "#0f172a" : site.region.accentColor)
+      : (isLight ? "#334155" : "#cbd5e1");
     ctx.fillText(label, site.wx, py + ph / 2 + 0.5);
   }
   ctx.restore();
@@ -636,22 +643,77 @@ export function drawTierFrameDecorations(ctx, wx0, wy0, size, tier, isBoss, colo
     [wx0, wy0 + size, 1, -1],
     [wx0 + size, wy0 + size, -1, -1],
   ];
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
 
-  if (isBoss) {
-    // Slow pulsing crimson/violet aura on Boss chunks (disabled on reduced motion)
+  if (tier === "secret") {
+    const pulse = reduceMotion ? 0.72 : 0.52 + Math.sin(now / 520) * 0.28;
+    ctx.strokeStyle = `rgba(34, 211, 238, ${(0.35 + pulse * 0.35).toFixed(3)})`;
+    ctx.lineWidth = 2.4;
+    ctx.strokeRect(wx0 - 6, wy0 - 6, size + 12, size + 12);
+
+    ctx.strokeStyle = "#fde047";
+    ctx.lineWidth = 2.4;
+    for (const [cx, cy, sx, sy] of corners) {
+      ctx.beginPath();
+      ctx.moveTo(cx + sx * 22, cy - sy * 6);
+      ctx.lineTo(cx - sx * 6, cy - sy * 6);
+      ctx.lineTo(cx - sx * 6, cy + sy * 22);
+      ctx.stroke();
+      // 4-point star pip at outer corner
+      const px = cx - sx * 6;
+      const py = cy - sy * 6;
+      ctx.fillStyle = "#fde047";
+      ctx.beginPath();
+      ctx.moveTo(px, py - 5);
+      ctx.lineTo(px + 2, py - 2);
+      ctx.lineTo(px + 5, py);
+      ctx.lineTo(px + 2, py + 2);
+      ctx.lineTo(px, py + 5);
+      ctx.lineTo(px - 2, py + 2);
+      ctx.lineTo(px - 5, py);
+      ctx.lineTo(px - 2, py - 2);
+      ctx.closePath();
+      ctx.fill();
+    }
+  } else if (tier === "mythic") {
+    const pulse = reduceMotion ? 0.55 : 0.38 + Math.sin(now / 620) * 0.28;
+    ctx.strokeStyle = `rgba(192, 132, 252, ${pulse.toFixed(3)})`;
+    ctx.lineWidth = 2.2;
+    ctx.strokeRect(wx0 - 5, wy0 - 5, size + 10, size + 10);
+
+    for (const [cx, cy, sx, sy] of corners) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(cx + sx * 20, cy - sy * 5);
+      ctx.lineTo(cx - sx * 5, cy - sy * 5);
+      ctx.lineTo(cx - sx * 5, cy + sy * 20);
+      ctx.stroke();
+      const px = cx - sx * 5;
+      const py = cy - sy * 5;
+      ctx.fillStyle = "#c084fc";
+      ctx.beginPath();
+      ctx.moveTo(px, py - 4);
+      ctx.lineTo(px + 4, py);
+      ctx.lineTo(px, py + 4);
+      ctx.lineTo(px - 4, py);
+      ctx.closePath();
+      ctx.fill();
+    }
+  } else if (isBoss) {
     const pulse = reduceMotion ? 0.55 : 0.45 + Math.sin(now / 650) * 0.35;
     ctx.strokeStyle = `rgba(244, 63, 94, ${(0.35 + pulse * 0.35).toFixed(3)})`;
     ctx.lineWidth = 2.5;
     ctx.strokeRect(wx0 - 6, wy0 - 6, size + 12, size + 12);
 
-    // Angular dragon-crest corner brackets
     ctx.strokeStyle = color;
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 2.8;
     for (const [cx, cy, sx, sy] of corners) {
       ctx.beginPath();
-      ctx.moveTo(cx + sx * 24, cy - sy * 5);
+      ctx.moveTo(cx + sx * 22, cy - sy * 5);
       ctx.lineTo(cx - sx * 5, cy - sy * 5);
-      ctx.lineTo(cx - sx * 5, cy + sy * 24);
+      ctx.lineTo(cx - sx * 5, cy + sy * 22);
       ctx.stroke();
 
       ctx.fillStyle = color;
@@ -663,44 +725,55 @@ export function drawTierFrameDecorations(ctx, wx0, wy0, size, tier, isBoss, colo
       ctx.fill();
     }
   } else if (tier === "elite") {
-    // Purple/crimson stone rune corner notches
     const pulse = reduceMotion ? 0.4 : 0.3 + Math.sin(now / 900) * 0.25;
-    ctx.strokeStyle = `rgba(192, 132, 252, ${pulse.toFixed(3)})`;
+    ctx.strokeStyle = `rgba(251, 191, 36, ${pulse.toFixed(3)})`;
     ctx.lineWidth = 2;
-    ctx.strokeRect(wx0 - 4, wy0 - 4, size + 8, size + 8);
+    ctx.strokeRect(wx0 - 5, wy0 - 5, size + 10, size + 10);
 
     ctx.strokeStyle = color;
     ctx.lineWidth = 2.2;
     for (const [cx, cy, sx, sy] of corners) {
       ctx.beginPath();
-      ctx.moveTo(cx - sx * 3, cy + sy * 16);
-      ctx.lineTo(cx - sx * 3, cy - sy * 3);
-      ctx.lineTo(cx + sx * 16, cy - sy * 3);
+      ctx.moveTo(cx - sx * 5, cy + sy * 16);
+      ctx.lineTo(cx - sx * 5, cy - sy * 5);
+      ctx.lineTo(cx + sx * 16, cy - sy * 5);
       ctx.stroke();
     }
   } else if (tier === "risky") {
-    // Sharp amber diagonal rune seal chevrons
     ctx.strokeStyle = color;
-    ctx.lineWidth = 2.2;
+    ctx.lineWidth = 2.1;
     for (const [cx, cy, sx, sy] of corners) {
       ctx.beginPath();
-      ctx.moveTo(cx + sx * 16, cy - sy * 3);
-      ctx.lineTo(cx - sx * 3, cy + sy * 16);
+      ctx.moveTo(cx - sx * 5, cy + sy * 15);
+      ctx.lineTo(cx - sx * 5, cy - sy * 5);
+      ctx.lineTo(cx + sx * 15, cy - sy * 5);
       ctx.stroke();
+      ctx.globalAlpha = 0.65;
       ctx.beginPath();
-      ctx.moveTo(cx + sx * 8, cy - sy * 3);
-      ctx.lineTo(cx - sx * 3, cy + sy * 8);
+      ctx.moveTo(cx + sx * 9, cy - sy * 9);
+      ctx.lineTo(cx - sx * 9, cy + sy * 9);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+  } else if (tier === "medium") {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.9;
+    for (const [cx, cy, sx, sy] of corners) {
+      ctx.beginPath();
+      ctx.moveTo(cx + sx * 14, cy - sy * 5);
+      ctx.lineTo(cx - sx * 5, cy - sy * 5);
+      ctx.lineTo(cx - sx * 5, cy + sy * 14);
       ctx.stroke();
     }
   } else {
-    // Standard: crisp delicate compass tick corners
+    // Standard: crisp delicate compass tick corners sitting cleanly outside border
     ctx.strokeStyle = color;
     ctx.lineWidth = 1.6;
     for (const [cx, cy, sx, sy] of corners) {
       ctx.beginPath();
-      ctx.moveTo(cx + sx * 12, cy - sy * 4);
-      ctx.lineTo(cx - sx * 4, cy - sy * 4);
-      ctx.lineTo(cx - sx * 4, cy + sy * 12);
+      ctx.moveTo(cx + sx * 11, cy - sy * 5);
+      ctx.lineTo(cx - sx * 5, cy - sy * 5);
+      ctx.lineTo(cx - sx * 5, cy + sy * 11);
       ctx.stroke();
     }
   }
@@ -739,8 +812,24 @@ export function drawScreenAtmosphere(ctx, width, height, themeName, now, reduceM
     }
   }
 
+  // Subtle warm/cool atmospheric depth behind the center table (no blur)
+  if (themeName !== "light") {
+    const glow = ctx.createRadialGradient(
+      width / 2,
+      height / 2,
+      Math.min(width, height) * 0.04,
+      width / 2,
+      height / 2,
+      Math.max(width, height) * 0.46
+    );
+    glow.addColorStop(0, themeName === "ocean" ? "rgba(45, 212, 191, 0.07)" : "rgba(56, 189, 248, 0.06)");
+    glow.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, width, height);
+  }
+
   // Soft vignette framing the atlas table
-  const edgeAlpha = themeName === "light" ? 0.12 : 0.42;
+  const edgeAlpha = themeName === "light" ? 0.09 : 0.44;
   const grad = ctx.createRadialGradient(
     width / 2,
     height / 2,

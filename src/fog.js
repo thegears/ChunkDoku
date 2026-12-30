@@ -16,9 +16,9 @@ function hash2d(tx, ty, i) {
 function getThemeFogPalette(themeName) {
   if (themeName === "light") {
     return {
-      base: "rgba(214, 222, 232, 0.86)",
-      cloud: [186, 198, 214],
-      highlight: [241, 245, 249],
+      base: "rgba(218, 226, 236, 0.80)",
+      cloud: [194, 206, 220],
+      highlight: [244, 247, 251],
     };
   }
   if (themeName === "ocean") {
@@ -46,6 +46,7 @@ export function createFogRenderer() {
 
   let maskCanvas = null;
   let maskCtx = null;
+  let lastMaskKey = "";
 
   function ensureMaskCanvas(width, height) {
     if (typeof document === "undefined") return null;
@@ -106,7 +107,8 @@ export function createFogRenderer() {
   function drawRadialCutout(fctx, centerX, centerY, innerR, outerR, strength = 1) {
     const grad = fctx.createRadialGradient(centerX, centerY, innerR, centerX, centerY, outerR);
     grad.addColorStop(0, `rgba(0, 0, 0, ${strength.toFixed(3)})`);
-    grad.addColorStop(0.65, `rgba(0, 0, 0, ${(strength * 0.62).toFixed(3)})`);
+    grad.addColorStop(0.54, `rgba(0, 0, 0, ${(strength * 0.68).toFixed(3)})`);
+    grad.addColorStop(0.82, `rgba(0, 0, 0, ${(strength * 0.22).toFixed(3)})`);
     grad.addColorStop(1, "rgba(0, 0, 0, 0)");
     fctx.fillStyle = grad;
     fctx.beginPath();
@@ -118,10 +120,29 @@ export function createFogRenderer() {
    * Renders the full-viewport billowing fog blanket with soft feathered cutouts
    * around all active chunks and unlocked neighbor gateways.
    */
-  function drawViewportFog(ctx, camera, bounds, { chunks, neighborSlots, themeName, now, reduceMotion }) {
+  function drawViewportFog(ctx, camera, bounds, { chunks, neighborSlots, voidRegions = [], themeName, now, reduceMotion }) {
     const { width, height, x, y, zoom } = camera.cam;
     const fctx = ensureMaskCanvas(width, height);
     if (!fctx) return;
+
+    const chunkList = Array.isArray(chunks) ? chunks : Array.from(chunks.values());
+    let unlockedCount = 0;
+    for (const slot of neighborSlots) {
+      if (slot.unlocked) unlockedCount++;
+    }
+    const animating = !reduceMotion && hasActiveAnimations(now);
+    const maskKey = `${width}x${height}:${x.toFixed(1)},${y.toFixed(1)}:${zoom.toFixed(4)}:${themeName}:${chunkList.length}:${unlockedCount}:${voidRegions.length}`;
+
+    if (!animating && maskKey === lastMaskKey) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(1 / zoom, 1 / zoom);
+      ctx.translate(-width / 2, -height / 2);
+      ctx.drawImage(maskCanvas, 0, 0, width, height);
+      ctx.restore();
+      return;
+    }
+    lastMaskKey = animating ? "" : maskKey;
 
     const pal = getThemeFogPalette(themeName);
     const size = CHUNK_SIZE * CELL_SIZE;
@@ -187,9 +208,10 @@ export function createFogRenderer() {
     // 3) Punch soft feathered radial cutouts around open chunks and unlocked gateways
     fctx.globalCompositeOperation = "destination-out";
 
-    for (const chunk of chunks.values()) {
-      const centerX = chunk.cx * STEP * CELL_SIZE + size / 2;
-      const centerY = chunk.cy * STEP * CELL_SIZE + size / 2;
+    for (const chunk of chunkList) {
+      const cSize = (chunk.size || CHUNK_SIZE) * CELL_SIZE;
+      const centerX = (chunk.x0 ?? chunk.cx * STEP) * CELL_SIZE + cSize / 2;
+      const centerY = (chunk.y0 ?? chunk.cy * STEP) * CELL_SIZE + cSize / 2;
       const anim = dissipations.get(`${chunk.cx},${chunk.cy}`);
       let progress = 1;
       if (anim && !reduceMotion) {
@@ -200,16 +222,17 @@ export function createFogRenderer() {
         fctx,
         centerX,
         centerY,
-        size * (0.58 * progress),
-        size * (0.62 + 0.56 * progress),
+        cSize * (0.58 * progress),
+        cSize * (0.62 + 0.56 * progress),
         1
       );
     }
 
     for (const slot of neighborSlots) {
       if (!slot.unlocked) continue;
-      const centerX = slot.cx * STEP * CELL_SIZE + size / 2;
-      const centerY = slot.cy * STEP * CELL_SIZE + size / 2;
+      const sSize = (slot.size || CHUNK_SIZE) * CELL_SIZE;
+      const centerX = (slot.x0 ?? slot.cx * STEP) * CELL_SIZE + sSize / 2;
+      const centerY = (slot.y0 ?? slot.cy * STEP) * CELL_SIZE + sSize / 2;
       const anim = dissipations.get(`${slot.cx},${slot.cy}`);
       let progress = 1;
       if (anim && !reduceMotion) {
@@ -220,9 +243,21 @@ export function createFogRenderer() {
         fctx,
         centerX,
         centerY,
-        size * (0.2 * progress),
-        size * (0.48 + 0.34 * progress),
+        sSize * (0.2 * progress),
+        sSize * (0.48 + 0.34 * progress),
         0.92
+      );
+    }
+
+    for (const vr of voidRegions) {
+      const span = Math.max(vr.w, vr.h) * CELL_SIZE;
+      drawRadialCutout(
+        fctx,
+        vr.cx,
+        vr.cy,
+        span * 0.42,
+        span * 0.78,
+        0.96
       );
     }
 

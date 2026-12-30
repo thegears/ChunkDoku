@@ -1,9 +1,35 @@
-export const CHUNK_SIZE = 9;
-export const BOX_SIZE = 3;
-export const STEP = 6; // 9 - 3: adjacent diagonal chunks share a 3x3 corner box
+export const CHUNK_SIZE = 10; // Default/max chunk dimension (Gizli Easter egg is 10x10)
+export const BOX_SIZE = 2;
+export const STEP = 6; // Legacy spacing used only by background region Voronoi scale
 export const CELL_SIZE = 48; // Base world-space pixels per cell
 
-// 4 diagonal directions where a 6-cell step produces an exact 3x3 corner overlap
+// Variable even-dimension Sudoku specs (2x2, 4x4, 6x6, 8x8, and secret 10x10)
+export const CHUNK_SPECS = {
+  2: { size: 2, boxRows: 1, boxCols: 2, bridge: 1 },
+  4: { size: 4, boxRows: 2, boxCols: 2, bridge: 2 },
+  6: { size: 6, boxRows: 2, boxCols: 3, bridge: 2 },
+  8: { size: 8, boxRows: 2, boxCols: 4, bridge: 2 },
+  9: { size: 9, boxRows: 3, boxCols: 3, bridge: 3 },
+  10: { size: 10, boxRows: 2, boxCols: 5, bridge: 2 },
+};
+
+export function getChunkSpec(size) {
+  return CHUNK_SPECS[size] || CHUNK_SPECS[8];
+}
+
+export function getBridgeSize(sizeA, sizeB) {
+  return Math.min(2, Math.floor(Math.min(sizeA, sizeB) / 2));
+}
+
+export function getChunkSizeForIndex(index, cx = 0, cy = 0) {
+  const dist = Math.hypot(cx, cy);
+  if (index <= 1) return 2;
+  if (index <= 3 && dist < 2.5) return 4;
+  if (index <= 6 && dist < 4) return 6;
+  return 8;
+}
+
+// 4 diagonal directions where neighbor chunks share a corner bridge (1x1 for 2x2, 2x2 for 4/6/8)
 export const NEIGHBOR_DIRS = [
   [-1, -1],
   [1, -1],
@@ -14,51 +40,124 @@ export const NEIGHBOR_DIRS = [
 export const TAP_THRESHOLD = 6; // px
 export const MIN_ZOOM = 0.28;
 export const MAX_ZOOM = 2.6;
-export const DEFAULT_CLUES_TO_REMOVE = 42;
-export const BOSS_CLUES_TO_REMOVE = 54;
+export const STARTER_CLUES_TO_REMOVE = 14; // Fast, breezy (0,0) starter chunk
+export const DEFAULT_CLUES_TO_REMOVE = 38;
+export const BOSS_CLUES_TO_REMOVE = 50;
+export const MAX_CLUES_TO_REMOVE = 58;
 export const BOSS_EVERY = 5;
 export const TRANSITION_FAILSAFE_MS = 800;
 export const DEFAULT_MAX_HP = 3;
 
+// High-contrast outer frame palette so adjacent chunks never share the same border color
+export const CHUNK_FRAME_PALETTE = [
+  "#38bdf8", // cyan
+  "#f59e0b", // amber
+  "#c084fc", // violet
+  "#34d399", // emerald
+  "#fb7185", // coral
+  "#a3e635", // lime
+  "#22d3ee", // aqua
+  "#f97316", // orange
+];
+
 export const ZONE_TIERS = {
   standard: {
     id: "standard",
-    label: "Standart",
-    badge: "1x",
-    cluesToRemove: 42,
-    reward: 50,
-    relicChance: 0.5,
-    border: "#38bdf8",
-    glow: "rgba(56, 189, 248, 0.24)",
-    ghostBg: "rgba(56, 189, 248, 0.08)",
-    ghostBgHover: "rgba(56, 189, 248, 0.18)",
+    label: "Sıradan",
+    rarity: "common",
+    size: 2,
+    badge: "2×2 · Sıradan",
+    cluesToRemove: 2,
+    reward: 30,
+    metaReward: 10,
+    relicChance: 0.45,
+    border: "#94a3b8",
+    glow: "rgba(148, 163, 184, 0.24)",
+    ghostBg: "rgba(148, 163, 184, 0.08)",
+    ghostBgHover: "rgba(148, 163, 184, 0.18)",
+    badgeText: "#0d1117",
+  },
+  medium: {
+    id: "medium",
+    label: "Sıradışı",
+    rarity: "uncommon",
+    size: 4,
+    badge: "4×4 · Sıradışı",
+    cluesToRemove: 6,
+    reward: 60,
+    metaReward: 18,
+    relicChance: 0.65,
+    border: "#34d399",
+    glow: "rgba(52, 211, 153, 0.26)",
+    ghostBg: "rgba(52, 211, 153, 0.08)",
+    ghostBgHover: "rgba(52, 211, 153, 0.18)",
     badgeText: "#0d1117",
   },
   risky: {
     id: "risky",
-    label: "Riskli",
-    badge: "2x",
-    cluesToRemove: 50,
-    reward: 100,
-    relicChance: 0.82,
-    border: "#f59e0b",
-    glow: "rgba(245, 158, 11, 0.30)",
-    ghostBg: "rgba(245, 158, 11, 0.09)",
-    ghostBgHover: "rgba(245, 158, 11, 0.20)",
+    label: "Nadir",
+    rarity: "rare",
+    size: 6,
+    badge: "6×6 · Nadir",
+    cluesToRemove: 19,
+    reward: 110,
+    metaReward: 30,
+    relicChance: 0.85,
+    border: "#38bdf8",
+    glow: "rgba(56, 189, 248, 0.30)",
+    ghostBg: "rgba(56, 189, 248, 0.09)",
+    ghostBgHover: "rgba(56, 189, 248, 0.20)",
     badgeText: "#0d1117",
   },
   elite: {
     id: "elite",
-    label: "Elit",
-    badge: "Yadigar",
-    cluesToRemove: 55,
-    reward: 150,
+    label: "Efsanevi",
+    rarity: "legendary",
+    size: 8,
+    badge: "8×8 · Efsanevi",
+    cluesToRemove: 34,
+    reward: 190,
+    metaReward: 50,
     relicChance: 1.0,
-    border: "#c084fc",
-    accentBorder: "#f43f5e",
-    glow: "rgba(192, 132, 252, 0.34)",
-    ghostBg: "rgba(244, 63, 94, 0.10)",
-    ghostBgHover: "rgba(192, 132, 252, 0.22)",
+    border: "#fbbf24",
+    accentBorder: "#f59e0b",
+    glow: "rgba(251, 191, 36, 0.34)",
+    ghostBg: "rgba(251, 191, 36, 0.10)",
+    ghostBgHover: "rgba(251, 191, 36, 0.22)",
+    badgeText: "#0d1117",
+  },
+  mythic: {
+    id: "mythic",
+    label: "Mitik",
+    rarity: "mythic",
+    size: 8,
+    badge: "8×8 · Mitik",
+    cluesToRemove: 42,
+    reward: 320,
+    metaReward: 80,
+    relicChance: 1.0,
+    border: "#f43f5e",
+    accentBorder: "#c084fc",
+    glow: "rgba(244, 63, 94, 0.38)",
+    ghostBg: "rgba(244, 63, 94, 0.12)",
+    ghostBgHover: "rgba(244, 63, 94, 0.24)",
+    badgeText: "#ffffff",
+  },
+  secret: {
+    id: "secret",
+    label: "Gizli",
+    rarity: "secret",
+    size: 10,
+    badge: "✦ 10×10 · Gizli",
+    cluesToRemove: 54,
+    reward: 500,
+    metaReward: 120,
+    relicChance: 1.0,
+    border: "#22d3ee",
+    accentBorder: "#fde047",
+    glow: "rgba(34, 211, 238, 0.44)",
+    ghostBg: "rgba(34, 211, 238, 0.12)",
+    ghostBgHover: "rgba(253, 224, 71, 0.22)",
     badgeText: "#0d1117",
   },
 };
@@ -193,3 +292,22 @@ export const THEMES = {
 };
 
 export const COLORS = THEMES.slate;
+
+export const CHUNK_MODIFIERS = {
+  no_notes: { id: "no_notes", icon: "🚫", rewardMult: 1.35 },
+  double_energy: { id: "double_energy", icon: "⚡", energyMult: 2 },
+  speed_bonus: { id: "speed_bonus", icon: "⏱", bonusEnergy: 60, timeLimitMs: 90000 },
+};
+
+const MODIFIER_KEYS = Object.keys(CHUNK_MODIFIERS);
+
+export function pickChunkModifier(cx, cy, tier = "standard", isBoss = false) {
+  if (tier === "standard" || tier === "medium") return null;
+  let h = Math.imul(cx, 19349663) ^ Math.imul(cy, 83492791) ^ Math.imul(tier.length, 2654435761);
+  h = ((h ^ (h >>> 16)) >>> 0) / 4294967295;
+  const chance =
+    tier === "secret" ? 1 : isBoss || tier === "elite" || tier === "mythic" ? 0.65 : 0.35;
+  if (h > chance) return null;
+  const idx = Math.floor((((h / chance) * 97) % 1) * MODIFIER_KEYS.length);
+  return MODIFIER_KEYS[idx] || MODIFIER_KEYS[0];
+}

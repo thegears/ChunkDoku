@@ -35,6 +35,7 @@ function getDefaultSettings() {
     language: detectDefaultLanguage(),
     theme: "slate",
     soundEnabled: true,
+    ambientEnabled: false,
     volume: 70,
     hapticsEnabled: true,
     autoDimDigits: true,
@@ -54,6 +55,7 @@ const DEFAULT_FLAGS = {
   metaCurrency: 0,
   metaUpgrades: createDefaultMetaUpgrades(),
   discoveredRegions: ["meadow_origin"],
+  unlockedAchievements: [],
   dailyState: createDefaultDailyState(),
 };
 
@@ -79,6 +81,13 @@ function serializeRun(state) {
   const chunks = Array.from(state.chunks.values()).map((c) => ({
     cx: c.cx,
     cy: c.cy,
+    x0: c.x0,
+    y0: c.y0,
+    size: c.size,
+    boxRows: c.boxRows,
+    boxCols: c.boxCols,
+    frameColor: c.frameColor || null,
+    modifier: c.modifier || null,
     index: c.index || 1,
     tier: c.tier || "standard",
     isBoss: Boolean(c.isBoss),
@@ -98,7 +107,7 @@ function serializeRun(state) {
   }
 
   return {
-    version: 1,
+    version: 2,
     chunks,
     cells,
     selected: state.selected,
@@ -115,11 +124,19 @@ function serializeRun(state) {
       ? state.runDiscoveredRegions
       : [],
     canExpand: Boolean(state.canExpand),
+    discoveredSlots: state.discoveredSlots ? Array.from(state.discoveredSlots) : [],
     freeHintsRemaining: Number.isFinite(state.freeHintsRemaining)
       ? Math.max(0, Math.floor(state.freeHintsRemaining))
       : 1,
     hintsUsed: Number.isFinite(state.hintsUsed) ? Math.max(0, Math.floor(state.hintsUsed)) : 0,
     relics: Array.isArray(state.relics) ? state.relics.slice(0, 3) : [],
+    relicLevels: state.relicLevels && typeof state.relicLevels === "object" ? { ...state.relicLevels } : {},
+    shieldCharges: Number.isFinite(state.shieldCharges) ? Math.max(0, Math.floor(state.shieldCharges)) : 0,
+    runFlawlessStreak: Number.isFinite(state.runFlawlessStreak) ? Math.max(0, Math.floor(state.runFlawlessStreak)) : 0,
+    tempBuffs: Array.isArray(state.tempBuffs) ? state.tempBuffs.slice() : [],
+    tempShieldReady: Boolean(state.tempShieldReady),
+    tempFreeHints: Number.isFinite(state.tempFreeHints) ? Math.max(0, Math.floor(state.tempFreeHints)) : 0,
+    tempEnergyMult: state.tempEnergyMult === 2 ? 2 : 1,
     shieldReady: Boolean(state.shieldReady),
     gameOver: Boolean(state.gameOver),
   };
@@ -136,7 +153,7 @@ export function saveFreeExploreState(state) {
 
 export function loadFreeExploreState() {
   const data = readJson(FREE_EXPLORE_KEY);
-  if (!data || data.version !== 1 || !Array.isArray(data.chunks) || !Array.isArray(data.cells)) {
+  if (!data || data.version !== 2 || !Array.isArray(data.chunks) || !Array.isArray(data.cells)) {
     return null;
   }
   return data;
@@ -152,7 +169,7 @@ export function clearFreeExploreState() {
 
 export function loadGameState() {
   const data = readJson(STORAGE_KEYS.progress);
-  if (!data || data.version !== 1 || !Array.isArray(data.chunks) || !Array.isArray(data.cells)) {
+  if (!data || data.version !== 2 || !Array.isArray(data.chunks) || !Array.isArray(data.cells)) {
     return null;
   }
   return data;
@@ -180,6 +197,7 @@ export function loadSettings() {
     language: saved.language === "en" || saved.language === "tr" ? saved.language : defaults.language,
     theme: ["slate", "ocean", "light"].includes(saved.theme) ? saved.theme : defaults.theme,
     soundEnabled: typeof saved.soundEnabled === "boolean" ? saved.soundEnabled : defaults.soundEnabled,
+    ambientEnabled: typeof saved.ambientEnabled === "boolean" ? saved.ambientEnabled : defaults.ambientEnabled,
     volume: Number.isFinite(saved.volume) ? Math.max(0, Math.min(100, Math.round(saved.volume))) : defaults.volume,
     hapticsEnabled: typeof saved.hapticsEnabled === "boolean" ? saved.hapticsEnabled : defaults.hapticsEnabled,
     autoDimDigits: typeof saved.autoDimDigits === "boolean" ? saved.autoDimDigits : defaults.autoDimDigits,
@@ -194,6 +212,7 @@ export function saveSettings(settings) {
     language: settings.language === "en" ? "en" : "tr",
     theme: ["slate", "ocean", "light"].includes(settings.theme) ? settings.theme : "slate",
     soundEnabled: Boolean(settings.soundEnabled),
+    ambientEnabled: Boolean(settings.ambientEnabled),
     volume: Number.isFinite(settings.volume) ? Math.max(0, Math.min(100, Math.round(settings.volume))) : 70,
     hapticsEnabled: Boolean(settings.hapticsEnabled),
     autoDimDigits: Boolean(settings.autoDimDigits),
@@ -248,6 +267,9 @@ export function loadFlags() {
     metaCurrency: Number.isFinite(saved.metaCurrency) ? Math.max(0, Math.floor(saved.metaCurrency)) : 0,
     metaUpgrades: normalizeMetaUpgrades(saved.metaUpgrades),
     discoveredRegions: Array.from(new Set(rawRegions)),
+    unlockedAchievements: Array.isArray(saved.unlockedAchievements)
+      ? Array.from(new Set(saved.unlockedAchievements.filter((id) => typeof id === "string")))
+      : [],
     dailyState: normalizeDailyState(saved.dailyState),
   };
 }
@@ -274,6 +296,9 @@ export function saveFlags(flags) {
     metaCurrency: Math.max(0, Math.floor(flags.metaCurrency || 0)),
     metaUpgrades: normalizeMetaUpgrades(flags.metaUpgrades),
     discoveredRegions: safeRegions,
+    unlockedAchievements: Array.isArray(flags.unlockedAchievements)
+      ? Array.from(new Set(flags.unlockedAchievements.filter((id) => typeof id === "string")))
+      : [],
     dailyState: normalizeDailyState(flags.dailyState),
   });
 }

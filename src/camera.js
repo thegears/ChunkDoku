@@ -81,10 +81,11 @@ export function createCamera() {
     }
   }
 
-  function getChunkTarget(cx, cy, fit = true) {
-    const worldSize = CHUNK_SIZE * CELL_SIZE;
-    let x = cx * STEP * CELL_SIZE + worldSize / 2;
-    let y = cy * STEP * CELL_SIZE + worldSize / 2;
+  function getChunkTarget(cx, cy, fit = true, rect = null) {
+    const sizeCells = rect?.size || CHUNK_SIZE;
+    const worldSize = sizeCells * CELL_SIZE;
+    let x = (rect ? rect.x0 : cx * STEP) * CELL_SIZE + worldSize / 2;
+    let y = (rect ? rect.y0 : cy * STEP) * CELL_SIZE + worldSize / 2;
     let zoom = cam.zoom;
 
     if (fit) {
@@ -93,15 +94,15 @@ export function createCamera() {
       const bottomInset = cam.width < 600 ? 176 : 168;
       const availW = Math.max(220, cam.width - 56);
       const availH = Math.max(220, cam.height - topInset - bottomInset);
-      zoom = clampZoom(Math.min(availW / worldSize, availH / worldSize, 1.08));
+      zoom = clampZoom(Math.min(availW / worldSize, availH / worldSize, 1.35));
       y += (bottomInset - topInset) / 2 / zoom;
     }
     return { x, y, zoom };
   }
 
-  function centerOnChunk(cx, cy, fit = true) {
+  function centerOnChunk(cx, cy, fit = true, rect = null) {
     stopAnimation();
-    const target = getChunkTarget(cx, cy, fit);
+    const target = getChunkTarget(cx, cy, fit, rect);
     cam.x = target.x;
     cam.y = target.y;
     cam.zoom = target.zoom;
@@ -123,9 +124,9 @@ export function createCamera() {
     return 3 * inv * inv * u * 1 + 3 * inv * u * u * 1 + u * u * u;
   }
 
-  function animateToChunk(cx, cy, { fit = false, duration = 420, onUpdate, onDone } = {}) {
+  function animateToChunk(cx, cy, { fit = false, duration = 420, rect = null, onUpdate, onDone } = {}) {
     stopAnimation();
-    const target = getChunkTarget(cx, cy, fit);
+    const target = getChunkTarget(cx, cy, fit, rect);
     if (prefersReducedMotion() || duration <= 0) {
       cam.x = target.x;
       cam.y = target.y;
@@ -157,6 +158,32 @@ export function createCamera() {
     animRaf = requestAnimationFrame(step);
   }
 
+  function animateToWorld(wx, wy, { duration = 260, onUpdate, onDone } = {}) {
+    stopAnimation();
+    if (prefersReducedMotion() || duration <= 0) {
+      cam.x = wx;
+      cam.y = wy;
+      onUpdate?.();
+      onDone?.();
+      return;
+    }
+    const start = { x: cam.x, y: cam.y };
+    const startTime = performance.now();
+    function step(now) {
+      const t = Math.min(1, (now - startTime) / duration);
+      const ease = easeOutQuinticBezier(t);
+      cam.x = start.x + (wx - start.x) * ease;
+      cam.y = start.y + (wy - start.y) * ease;
+      onUpdate?.();
+      if (t < 1) animRaf = requestAnimationFrame(step);
+      else {
+        animRaf = 0;
+        onDone?.();
+      }
+    }
+    animRaf = requestAnimationFrame(step);
+  }
+
   return {
     cam,
     resize,
@@ -168,6 +195,7 @@ export function createCamera() {
     getVisibleWorldBounds,
     centerOnChunk,
     animateToChunk,
+    animateToWorld,
     stopAnimation,
   };
 }

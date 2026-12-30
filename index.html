@@ -25,8 +25,12 @@
         <span class="brand-dot" aria-hidden="true"></span>
         <span class="brand-title">ChunkDoku</span>
         <span id="stat-badge" class="stat-badge">0/1 bölge</span>
+        <span id="brand-progress" class="brand-progress" aria-hidden="true"></span>
       </div>
       <div class="hud-actions">
+        <button id="btn-minimap" class="icon-btn" type="button" title="Mini harita (M)" data-i18n-title="hud.minimapTitle" aria-label="Mini harita" data-i18n-aria="hud.minimapTitle" aria-pressed="false">
+          <span aria-hidden="true">🗺</span>
+        </button>
         <button id="btn-center" class="icon-btn" type="button" title="Aktif kareye dön (C)" data-i18n-title="hud.recenterTitle" aria-label="Aktif kareye dön" data-i18n-aria="hud.recenterTitle">
           <span aria-hidden="true">⌖</span>
         </button>
@@ -40,6 +44,7 @@
     </div>
     <div class="roguelike-strip" aria-label="Sefer göstergeleri">
       <span id="stat-mode" class="rl-pill rl-mode" hidden>Günlük</span>
+      <span id="stat-modifier" class="rl-pill rl-modifier" hidden></span>
       <span id="stat-hp" class="rl-pill rl-hp" title="Can (HP)">♥ 3/3</span>
       <span id="stat-energy" class="rl-pill rl-energy" title="Altın / Enerji">◆ 0</span>
       <span id="stat-combo" class="rl-pill rl-combo" title="Kombo">⚡ ×0</span>
@@ -49,6 +54,11 @@
   </header>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <!-- Collapsible Tactical Minimap (z-index: 14) -->
+  <div id="minimap-panel" class="minimap-panel" hidden>
+    <canvas id="minimap-canvas" width="156" height="118" aria-label="Mini harita"></canvas>
+  </div>
 
   <!-- Region Discovery Celebration Banner (z-index: 26) -->
   <div id="discovery-banner" class="discovery-banner" role="status" aria-live="polite" hidden>
@@ -66,6 +76,9 @@
     </div>
   </div>
 
+  <!-- Centered Digit Completion Burst Layer (z-index: 28, pointer-events: none) -->
+  <div id="digit-burst-layer" class="digit-burst-layer" aria-hidden="true"></div>
+
   <!-- Compact Guided Hint Teaching Card (z-index: 15) -->
   <div id="hint-card" class="hint-card" role="region" aria-label="Akıllı İpucu" hidden>
     <div class="hint-card-head">
@@ -80,15 +93,16 @@
 
   <footer class="hud hud-bottom" role="group" aria-label="Rakam tuş takımı">
     <div class="keypad">
-      <button class="num-btn" type="button" data-num="1">1</button>
-      <button class="num-btn" type="button" data-num="2">2</button>
-      <button class="num-btn" type="button" data-num="3">3</button>
-      <button class="num-btn" type="button" data-num="4">4</button>
-      <button class="num-btn" type="button" data-num="5">5</button>
-      <button class="num-btn" type="button" data-num="6">6</button>
-      <button class="num-btn" type="button" data-num="7">7</button>
-      <button class="num-btn" type="button" data-num="8">8</button>
-      <button class="num-btn" type="button" data-num="9">9</button>
+      <button class="num-btn" type="button" data-num="1"><span class="num-label">1</span><span class="num-badge" aria-hidden="true">9</span></button>
+      <button class="num-btn" type="button" data-num="2"><span class="num-label">2</span><span class="num-badge" aria-hidden="true">9</span></button>
+      <button class="num-btn" type="button" data-num="3"><span class="num-label">3</span><span class="num-badge" aria-hidden="true">9</span></button>
+      <button class="num-btn" type="button" data-num="4"><span class="num-label">4</span><span class="num-badge" aria-hidden="true">9</span></button>
+      <button class="num-btn" type="button" data-num="5"><span class="num-label">5</span><span class="num-badge" aria-hidden="true">9</span></button>
+      <button class="num-btn" type="button" data-num="6"><span class="num-label">6</span><span class="num-badge" aria-hidden="true">9</span></button>
+      <button class="num-btn" type="button" data-num="7"><span class="num-label">7</span><span class="num-badge" aria-hidden="true">9</span></button>
+      <button class="num-btn" type="button" data-num="8"><span class="num-label">8</span><span class="num-badge" aria-hidden="true">9</span></button>
+      <button class="num-btn" type="button" data-num="9"><span class="num-label">9</span><span class="num-badge" aria-hidden="true">9</span></button>
+      <button class="num-btn" type="button" data-num="10" hidden><span class="num-label">10</span><span class="num-badge" aria-hidden="true">10</span></button>
     </div>
     <div class="tool-row">
       <button id="btn-notes" class="tool-btn" type="button" aria-pressed="false" data-i18n="hud.notes">Not</button>
@@ -98,12 +112,15 @@
     <div class="relic-bar" aria-label="Yetenek ve yadigar slotları">
       <button class="relic-slot" type="button" data-relic="0" aria-label="Kilitli yadigar slotu 1">
         <span class="relic-icon" aria-hidden="true">✦</span>
+        <span class="relic-lvl-badge" hidden aria-hidden="true"></span>
       </button>
       <button class="relic-slot" type="button" data-relic="1" aria-label="Kilitli yadigar slotu 2">
         <span class="relic-icon" aria-hidden="true">◈</span>
+        <span class="relic-lvl-badge" hidden aria-hidden="true"></span>
       </button>
       <button class="relic-slot" type="button" data-relic="2" aria-label="Kilitli yadigar slotu 3">
         <span class="relic-icon" aria-hidden="true">⬡</span>
+        <span class="relic-lvl-badge" hidden aria-hidden="true"></span>
       </button>
     </div>
   </footer>
@@ -140,6 +157,7 @@
           <span id="p-stat-gold" class="pause-stat-value rl-energy">0</span>
         </div>
       </div>
+      <div id="pause-buffs" class="pause-buffs" hidden></div>
 
       <div class="modal-menu">
         <button id="btn-pause-resume" class="cta-card pause-resume-cta" type="button">
@@ -201,6 +219,10 @@
         <label class="setting-toggle">
           <span data-i18n="settings.haptics">Titreşim (Haptic)</span>
           <input id="toggle-haptics" type="checkbox" checked />
+        </label>
+        <label class="setting-toggle">
+          <span data-i18n="settings.ambient">Biyom Ortam Sesi</span>
+          <input id="toggle-ambient" type="checkbox" />
         </label>
       </section>
 
@@ -288,7 +310,12 @@
           <span id="home-meta-currency">0</span>
         </span>
         <span id="home-dist-pill" class="home-pill" title="En Uzak Mesafe">⌖ 0</span>
-        <button id="btn-home-quick-theme" class="home-pill-icon" type="button" title="Tema değiştir" aria-label="Tema değiştir">◐</button>
+        <button id="btn-home-quick-theme" class="home-pill-icon" type="button" title="Tema değiştir" aria-label="Tema değiştir">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="8"/>
+            <path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" stroke="none"/>
+          </svg>
+        </button>
       </div>
 
       <!-- 2) Logo & Title -->
@@ -313,6 +340,13 @@
         <span class="cta-arrow" aria-hidden="true">▶</span>
       </button>
       <button id="btn-home-new" class="menu-btn home-new-btn" type="button" data-i18n="home.newRun">Yeni Sefer Başlat</button>
+      <div id="home-new-confirm" class="reset-confirm-box home-new-confirm" hidden>
+        <p class="reset-confirm-text" data-i18n="pause.newRunConfirm">Aktif sefer sıfırlanıp yeni harita başlatılsın mı?</p>
+        <div class="reset-confirm-actions">
+          <button id="btn-home-new-confirm" class="menu-btn menu-btn-danger" type="button" data-i18n="pause.newRunYes">Evet, Yeni Sefer</button>
+          <button id="btn-home-new-cancel" class="menu-btn" type="button" data-i18n="settings.resetNo">Vazgeç</button>
+        </div>
+      </div>
 
       <!-- 4) 2-Column Feature Cards -->
       <div class="home-feature-grid">
@@ -322,6 +356,7 @@
           <span id="home-atlas-sub" class="feature-sub">1/50 · Başlangıç Çayırı</span>
         </button>
         <button id="btn-home-meta" class="feature-card feature-amber" type="button">
+          <span id="home-meta-dot" class="feature-dot" hidden aria-hidden="true"></span>
           <span class="feature-icon" aria-hidden="true">✦</span>
           <span class="feature-title" data-i18n="home.upgrades">Yükseltmeler</span>
           <span id="home-meta-sub" class="feature-sub">Sv 0/9 · Bonuslar</span>
@@ -408,6 +443,7 @@
         <button id="btn-atlas-close" class="codex-close-btn" type="button" aria-label="Atlası kapat">✕</button>
       </div>
       <div class="codex-divider" aria-hidden="true"></div>
+      <div class="codex-progress-track" aria-hidden="true"><div id="atlas-progress-bar" class="codex-progress-fill"></div></div>
       <div id="atlas-tabs" class="codex-tabs" role="tablist" aria-label="Nadirlik filtresi">
         <button type="button" class="codex-tab is-active" data-atlas-filter="all" data-i18n="codex.filterAll">Tümü</button>
         <button type="button" class="codex-tab" data-atlas-filter="common" data-i18n="rarity.common">Sıradan</button>
@@ -426,11 +462,12 @@
       <div class="modal-header codex-header">
         <div>
           <h2 id="relics-title" class="codex-title" data-i18n="codex.relicsTitle">YADİGAR KODEKSİ</h2>
-          <p class="codex-counter"><strong id="relics-progress">0/5</strong> <span data-i18n="codex.owned">Aktif</span></p>
+          <p class="codex-counter"><strong id="relics-progress">0/7</strong> <span data-i18n="codex.owned">Aktif</span></p>
         </div>
         <button id="btn-relics-close" class="codex-close-btn" type="button" aria-label="Yadigarları kapat">✕</button>
       </div>
       <div class="codex-divider" aria-hidden="true"></div>
+      <div class="codex-progress-track" aria-hidden="true"><div id="relics-progress-bar" class="codex-progress-fill"></div></div>
       <div id="relics-tabs" class="codex-tabs" role="tablist" aria-label="Nadirlik filtresi">
         <button type="button" class="codex-tab is-active" data-relic-filter="all" data-i18n="codex.filterAll">Tümü</button>
         <button type="button" class="codex-tab" data-relic-filter="common" data-i18n="rarity.common">Sıradan</button>
@@ -499,9 +536,47 @@
         <div id="go-relics-list" class="report-relics"></div>
       </div>
 
+      <div class="report-section">
+        <div class="report-head">
+          <span class="report-title" data-i18n="go.map">Harita Silüeti</span>
+        </div>
+        <canvas id="go-map-canvas" class="go-map-canvas" width="280" height="96" aria-label="Sefer harita silüeti"></canvas>
+      </div>
+
       <div class="modal-menu">
         <button id="btn-gameover-restart" class="menu-btn menu-btn-primary" type="button" data-i18n="go.newRun">Yeni Sefer Başlat</button>
         <button id="btn-gameover-home" class="menu-btn" type="button" data-i18n="go.home">Ana Menüye Dön</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Achievements Codex Modal (z-index: 62) -->
+  <div id="achievements-modal" class="modal-backdrop modal-meta" role="dialog" aria-modal="true" aria-labelledby="achievements-title" hidden>
+    <div class="modal-card codex-card">
+      <div class="codex-rivets" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+      <div class="modal-header codex-header">
+        <div>
+          <h2 id="achievements-title" class="codex-title" data-i18n="ach.title">BAŞARIMLAR</h2>
+          <p class="codex-counter"><strong id="achievements-progress">0/12</strong> <span data-i18n="ach.unlocked">Açıldı</span></p>
+        </div>
+        <button id="btn-achievements-close" class="codex-close-btn" type="button" aria-label="Başarımları kapat">✕</button>
+      </div>
+      <div class="codex-divider" aria-hidden="true"></div>
+      <div class="codex-progress-track" aria-hidden="true"><div id="achievements-progress-bar" class="codex-progress-fill"></div></div>
+      <div id="achievements-list" class="relics-list"></div>
+    </div>
+  </div>
+
+  <!-- Daily Puzzle Share Modal (z-index: 68) -->
+  <div id="daily-complete-modal" class="modal-backdrop modal-end" role="dialog" aria-modal="true" aria-labelledby="daily-complete-title" hidden>
+    <div class="modal-card end-card tactical-panel">
+      <div class="end-badge end-badge-win" aria-hidden="true">✦</div>
+      <h2 id="daily-complete-title" class="end-title" data-i18n="daily.title">Günlük Bulmaca Tamamlandı</h2>
+      <pre id="daily-share-preview" class="daily-share-preview"></pre>
+      <div class="modal-menu">
+        <button id="btn-daily-share" class="menu-btn menu-btn-primary" type="button" data-i18n="daily.share">Sonucu Kopyala</button>
+        <button id="btn-daily-home" class="menu-btn" type="button" data-i18n="go.home">Ana Menüye Dön</button>
+        <button id="btn-daily-close" class="menu-btn" type="button" data-i18n="hint.close">Kapat</button>
       </div>
     </div>
   </div>

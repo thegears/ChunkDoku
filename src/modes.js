@@ -1,5 +1,7 @@
-import { CHUNK_SIZE, DEFAULT_CLUES_TO_REMOVE } from "./constants.js";
+import { DEFAULT_CLUES_TO_REMOVE } from "./constants.js";
 import { REGIONS } from "./regions.js";
+
+const DAILY_SIZE = 9;
 
 export function getTodayKey(date = new Date()) {
   const y = date.getFullYear();
@@ -70,14 +72,14 @@ export function generateDailyPuzzle(dateKey = getTodayKey(), cluesToRemove = DEF
     }
   }
 
-  const solution = Array.from({ length: CHUNK_SIZE }, (_, r) =>
-    Array.from({ length: CHUNK_SIZE }, (_, c) => digits[base(rowOrder[r], colOrder[c])])
+  const solution = Array.from({ length: DAILY_SIZE }, (_, r) =>
+    Array.from({ length: DAILY_SIZE }, (_, c) => digits[base(rowOrder[r], colOrder[c])])
   );
 
   const puzzle = solution.map((row) => row.slice());
   const positions = [];
-  for (let r = 0; r < CHUNK_SIZE; r++) {
-    for (let c = 0; c < CHUNK_SIZE; c++) {
+  for (let r = 0; r < DAILY_SIZE; r++) {
+    for (let c = 0; c < DAILY_SIZE; c++) {
       positions.push([r, c]);
     }
   }
@@ -90,4 +92,13 @@ export function generateDailyPuzzle(dateKey = getTodayKey(), cluesToRemove = DEF
   }
 
   return { solution, puzzle, region: getDailyRegion(dateKey) };
+}
+
+export function formatDailyShareText({ dateKey, region, elapsedSeconds = 0, streak = 1, lang = "tr" }) {
+  const s = Math.max(0, Math.floor(elapsedSeconds || 0));
+  const mm = String(Math.floor(s / 60)).padStart(2, "0");
+  const ss = String(s % 60).padStart(2, "0");
+  const rName = region ? `${region.icon || "◈"} ${region.name}` : "◈ ChunkDoku";
+  const label = lang === "en" ? "Streak" : "Seri";
+  return `ChunkDoku ${dateKey}\n${rName}\n⏱ ${mm}:${ss} · 🔥 ${label}: ${streak}\n🟩🟩🟩\n🟩🟩🟩\n🟩🟩🟩`;
 }
